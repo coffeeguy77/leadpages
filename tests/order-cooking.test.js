@@ -152,3 +152,18 @@ test('collected / completed needs every weighed line weighed; fixed-price lines 
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'api/order/orders.js'), 'utf8');
   assert.match(src, /body\.status === 'collected' \|\| body\.status === 'completed'/);
 });
+
+test('packs are whole units: no kg minimum, weight = packs × pack weight', () => {
+  const PW = require('../lib/order/product-weight');
+  const POpt = require('../lib/order/product-options');
+  const thin = { pricing_method: 'per_weight', price_per_kg_cents: 2320, options: { size_mode: 'pack', minimum_kg: 2, pack_label: '500g', pack_weight_kg: 0.5 } };
+  assert.strictEqual(PW.minimumKg(thin), null);
+  assert.strictEqual(POpt.minimumKgOption(thin), null);
+  assert.strictEqual(POpt.resolveRequestedWeightKg(thin, 2, 1.7), 1);
+  assert.strictEqual(POpt.resolveRequestedWeightKg(thin, 4, null), 2);
+  const variable = { pricing_method: 'per_weight', options: { size_mode: 'variable', minimum_kg: 1.7 } };
+  assert.strictEqual(PW.minimumKg(variable), 1.7, 'weighed-to-order items keep their minimum');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'orders.html'), 'utf8');
+  assert.match(html, /if \(isPackSizeProduct\(p\) \|\| isEachSizeProduct\(p\)\) return null;/);
+  assert.match(html, /function packQtyText\(p, qty\)/);
+});

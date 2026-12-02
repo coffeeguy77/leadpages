@@ -298,6 +298,8 @@
   };
 
   OrderStorefront.prototype.minimumWeightKg = function (p) {
+    // Packs / individual items are whole units: a kg minimum doesn't apply.
+    if (this.isPackSize(p) || this.isEachSize(p)) return null;
     if (p && p.minimum_kg != null) {
       var n = Number(p.minimum_kg);
       if (Number.isFinite(n) && n > 0) return n;
@@ -343,6 +345,16 @@
     if (!Number.isFinite(w) || w <= 0) return '';
     if (w >= 1) return w + ' kg';
     return Math.round(w * 1000) + 'g';
+  };
+
+  /** "≈ $11.60 per pack" for per-kg packs with a set pack weight (final price when weighed). */
+  OrderStorefront.prototype.packPriceText = function (p) {
+    if (!this.isPackSize(p) || !p || p.pricing_method !== 'per_weight') return '';
+    var o = p.options || {};
+    var w = Number(o.pack_weight_kg);
+    var rate = Number(p.price_per_kg_cents);
+    if (!(w > 0) || !(rate > 0)) return '';
+    return '≈ ' + money(Math.round(w * rate)) + ' per pack';
   };
 
   OrderStorefront.prototype.stepperHtml = function (opts) {
@@ -1837,7 +1849,7 @@
     }
     html += '<div class="lp-oe-fast-info">';
     html += '<h3>' + esc(this.displayName(p)) + '</h3>';
-    if (pack) html += '<p class="lp-oe-pack">' + esc(pack) + ' pack</p>';
+    if (pack) html += '<p class="lp-oe-pack">' + esc(pack) + ' pack' + (this.packPriceText(p) ? ' · ' + esc(this.packPriceText(p)) : '') + '</p>';
     if (qtyPrompt && !this.isStockProduct(p)) html += '<p class="lp-oe-qty-prompt">' + esc(qtyPrompt) + '</p>';
     if (p.short_description) html += '<p class="lp-oe-fast-desc">' + esc(p.short_description) + '</p>';
     html += this.priceHtml(p, 'div');

@@ -4160,7 +4160,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       var price = p.pricing_method === 'per_weight'
         ? formatAud(p.price_per_kg_cents) + '/kg'
         : p.pricing_method === 'price_tbc' ? 'TBC' : formatAud(p.price_cents);
-      var meta = price + (minK ? ' · min ' + String(minK).replace(/\.0$/, '') + ' kg' : '');
+      var meta = price + (minK ? ' · min ' + String(minK).replace(/\.0$/, '') + ' kg' : '') + packMetaText(p);
       var hasQs = questionsForProduct(p.id).length > 0;
       var h = '<article class="no-fast-row od-add-row' + (open[p.id] ? ' is-options-open' : '') + '" data-om-row="' + esc(p.id) + '">';
       h += '<div class="no-fast-line"><div class="no-fast-info"><strong title="' + esc(p.name) + '">' + esc(p.name) + '</strong><div class="meta">' + esc(meta) + '</div></div>';
@@ -5336,6 +5336,8 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
 
   function minimumKgForProduct(p){
     if (!p) return null;
+    // Packs / individual items are ordered in whole units (qty × pack weight): no kg minimum.
+    if (isPackSizeProduct(p) || isEachSizeProduct(p)) return null;
     if (p.minimum_kg != null) {
       var mk = Number(p.minimum_kg);
       if (isFinite(mk) && mk > 0) return mk;
@@ -5545,10 +5547,40 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     });
   }
 
+  /** Pack weight in kg for a per-kg pack product (e.g. 0.5 for 500g packs), else null. */
+  function packKgForProduct(p){
+    if (!isPackSizeProduct(p)) return null;
+    var w = Number((p.options || {}).pack_weight_kg);
+    return isFinite(w) && w > 0 ? w : null;
+  }
+
+  /** " · 500g packs (≈ $11.60 each)" for product lists. */
+  function packMetaText(p){
+    var w = packKgForProduct(p);
+    if (!w) return '';
+    var lbl = packLabelForProduct(p) || (w >= 1 ? w + ' kg' : Math.round(w * 1000) + 'g');
+    var each = p.pricing_method === 'per_weight' && p.price_per_kg_cents ? ' (≈ ' + formatAud(Math.round(w * p.price_per_kg_cents)) + ' each)' : '';
+    return ' · ' + lbl + ' packs' + each;
+  }
+
+  /** "2 packs · 1 kg · ≈ $23.20" for a per-kg pack product. */
+  function packQtyText(p, qty){
+    var w = packKgForProduct(p);
+    var q = Math.max(1, Math.round(Number(qty) || 1));
+    if (!w) return '';
+    var kgTot = Math.round(w * q * 1000) / 1000;
+    var est = p.pricing_method === 'per_weight' && p.price_per_kg_cents ? ' · ≈ ' + formatAud(Math.round(kgTot * p.price_per_kg_cents)) : '';
+    return q + ' pack' + (q === 1 ? '' : 's') + ' · ' + String(kgTot).replace(/\.0+$/, '') + ' kg' + est;
+  }
+
   function staffCartLineSummary(product, line){
     var parts = [];
-    if (line.quantity != null && line.quantity !== 1) parts.push('Qty ' + line.quantity);
-    if (line.requested_weight_kg != null) parts.push(line.requested_weight_kg + ' kg');
+    var packTxt = product && packKgForProduct(product) ? packQtyText(product, line.quantity) : '';
+    if (packTxt) parts.push(packTxt);
+    else {
+      if (line.quantity != null && line.quantity !== 1) parts.push('Qty ' + line.quantity);
+      if (line.requested_weight_kg != null) parts.push(line.requested_weight_kg + ' kg');
+    }
     var ans = line.answers || {};
     Object.keys(ans).forEach(function(k){
       var a = ans[k];
@@ -6383,7 +6415,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         ? formatAud(p.price_per_kg_cents) + '/kg'
         : p.pricing_method === 'price_tbc' ? 'TBC' : formatAud(p.price_cents);
       var minK = minimumKgForProduct(p);
-      var meta = price + (minK ? ' · min ' + minK + ' kg' : '');
+      var meta = price + (minK ? ' · min ' + minK + ' kg' : '') + packMetaText(p);
       return '<button type="button" class="no-prod-card" data-pid="' + esc(p.id) + '"><strong>' + esc(p.name) +
         '</strong><span class="meta">' + esc(meta) + '</span></button>';
     }).join('');
@@ -6419,7 +6451,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       var price = p.pricing_method === 'per_weight'
         ? formatAud(p.price_per_kg_cents) + '/kg'
         : p.pricing_method === 'price_tbc' ? 'TBC' : formatAud(p.price_cents);
-      var meta = price + (minK ? ' · min ' + String(minK).replace(/\.0$/, '') + ' kg' : '');
+      var meta = price + (minK ? ' · min ' + String(minK).replace(/\.0$/, '') + ' kg' : '') + packMetaText(p);
       var qtyVal = draft.qty != null && draft.qty !== '' ? draft.qty : '';
       var kgVal = draft.kg != null && draft.kg !== '' ? draft.kg : (needsW ? defaultKg : '');
       var notesVal = draft.notes || '';
@@ -6846,12 +6878,16 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     row.setAttribute('data-product-id', product.id);
     var minK = minimumKgForProduct(product);
     var wVal = productNeedsWeight(product) ? formatKgDefault(product) : '';
+    var wholeUnits = isPackSizeProduct(product) || isEachSizeProduct(product);
+    var packLbl = packLabelForProduct(product);
     row.innerHTML =
       '<div class="field" style="margin:0;grid-column:1/-1"><label>Product</label><strong>' + esc(product.name) + '</strong>' +
         '<input type="hidden" data-f="product_id" value="' + esc(product.id) + '"></div>' +
-      '<div class="field" style="margin:0"><label>Qty</label><input data-f="quantity" type="number" min="1" step="1" value="1"></div>' +
-      '<div class="field" style="margin:0"><label>Weight kg' + (minK ? ' (min ' + minK + ')' : '') + '</label><input data-f="requested_weight_kg" type="number" min="' +
-        (minK || 0) + '" step="0.1" inputmode="decimal" placeholder="' + (minK ? String(minK) : 'optional') + '" value="' + esc(wVal) + '"></div>' +
+      '<div class="field" style="margin:0"><label>' + (isPackSizeProduct(product) ? 'Packs' + (packLbl ? ' (' + esc(packLbl) + ' each)' : '') : 'Qty') + '</label><input data-f="quantity" type="number" min="1" step="1" value="1"></div>' +
+      (wholeUnits
+        ? '<div class="field" style="margin:0"><label>Weight</label><span class="sub" data-pack-txt>' + esc(packQtyText(product, 1) || 'Weighed when packed') + '</span></div>'
+        : '<div class="field" style="margin:0"><label>Weight kg' + (minK ? ' (min ' + minK + ')' : '') + '</label><input data-f="requested_weight_kg" type="number" min="' +
+          (minK || 0) + '" step="0.1" inputmode="decimal" placeholder="' + (minK ? String(minK) : 'optional') + '" value="' + esc(wVal) + '"></div>') +
       '<div class="field" style="margin:0"><label>Notes:</label><input data-f="notes" placeholder="Optional"></div>' +
       '<button class="btn ghost" type="button" data-remove>Remove</button>' +
       '<div class="line-opt" style="grid-column:1/-1"></div>';
@@ -6863,6 +6899,9 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       renderNoStaffCart();
       updateNoSubmitEnabled();
     });
+    var qEl = row.querySelector('[data-f="quantity"]');
+    var pt = row.querySelector('[data-pack-txt]');
+    if (qEl && pt && packKgForProduct(product)) qEl.addEventListener('input', function(){ pt.textContent = packQtyText(product, qEl.value); });
     row.querySelectorAll('input,select').forEach(function(el){
       el.addEventListener('input', function(){ updateNoSubmitEnabled(); renderNoStaffCart(); });
       el.addEventListener('change', function(){ updateNoSubmitEnabled(); renderNoStaffCart(); });
