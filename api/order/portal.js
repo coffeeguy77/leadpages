@@ -95,7 +95,7 @@ async function loadPortalCatalog(admin, system) {
       .in('product_id', ids)
       .eq('staff_only', false)
       .order('sort_order');
-    questions = require('../../lib/order/product-options').withCookingRate(qs || [], system);
+    questions = require('../../lib/order/product-options').withCookingRate(require('../../lib/order/cooking').shopQuestions(qs || [], system), system);
   }
   const byProduct = {};
   questions.forEach(function (q) {

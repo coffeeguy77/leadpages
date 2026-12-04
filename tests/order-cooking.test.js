@@ -1,6 +1,8 @@
 // Cooking / Kitchen: minimum fee, words that mean cooked, kitchen board, charging existing lines.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const C = require('../lib/order/cooking');
 const PO = require('../lib/order/product-options');
 const P = require('../lib/order/pricing');
@@ -166,4 +168,31 @@ test('packs are whole units: no kg minimum, weight = packs × pack weight', () =
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'orders.html'), 'utf8');
   assert.match(html, /if \(isPackSizeProduct\(p\) \|\| isEachSizeProduct\(p\)\) return null;/);
   assert.match(html, /function packQtyText\(p, qty\)/);
+});
+
+test('online cooking toggle: hidden from the shop when off, unchanged when on or unset', () => {
+  const C = require('../lib/order/cooking');
+  const qs = [
+    { id: 'q1', label: 'Glazing', options: [{ label: 'Glazed', value: 'Glazed', price_cents: 975 }] },
+    { id: 'q2', label: 'Cooking', options: [{ label: 'cooked', value: 'cooked', price_cents: 0 }] },
+    { id: 'q3', label: 'Cooked?', options: [{ label: 'Yes', value: 'Yes' }, { label: 'No', value: 'No' }] },
+    { id: 'q4', label: 'Stuffing', options: [{ label: 'Apricot', value: 'Apricot' }, { label: 'Cooked & glazed', value: 'cg' }] },
+    { id: 'q5', label: 'Notes for the butcher', options: [] }
+  ];
+  assert.strictEqual(C.shopQuestions(qs, { settings: {} }), qs, 'unset: shown');
+  assert.strictEqual(C.shopQuestions(qs, { settings: { cooking: { show_online: true } } }), qs);
+  const off = C.shopQuestions(qs, { settings: { cooking: { show_online: false } } });
+  assert.deepStrictEqual(off.map((q) => q.id), ['q4', 'q5']);
+  assert.deepStrictEqual(off[0].options.map((o) => o.label), ['Apricot']);
+  assert.strictEqual(qs[3].options.length, 2, 'original questions untouched');
+});
+
+test('online cooking toggle is wired into the shop, customer page, cart and settings', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(read('api/order/storefront.js'), /shopQuestions\(questions, system\)/);
+  assert.match(read('api/order/portal.js'), /shopQuestions\(qs \|\| \[\], system\)/);
+  assert.match(read('api/order/cart.js'), /shopQuestions\(/);
+  const html = read('orders.html');
+  assert.match(html, /id="set-cook-online"/);
+  assert.match(html, /show_online: \$\('set-cook-online'\)/);
 });

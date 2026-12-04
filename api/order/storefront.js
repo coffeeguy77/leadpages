@@ -208,7 +208,7 @@ module.exports = async function (req, res) {
           quantity: 1,
           extras: { flat: 0, per_kg: 0 }
         }),
-        questions: require('../../lib/order/product-options').withCookingRate(questions, system).filter(function (q) {
+        questions: require('../../lib/order/product-options').withCookingRate(require('../../lib/order/cooking').shopQuestions(questions, system), system).filter(function (q) {
           return q.product_id === p.id;
         }),
         related: relationships.filter(function (r) {

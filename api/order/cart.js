@@ -97,9 +97,9 @@ module.exports = async function (req, res) {
         const [productRes, questionsRes] = await Promise.all([productQuery, questionsQuery]);
         const product = productRes.data;
         if (!product) return json(res, 404, { error: 'product_not_found' });
-        const questions = (questionsRes.data || []).filter(function (q) {
+        const questions = require('../../lib/order/cooking').shopQuestions((questionsRes.data || []).filter(function (q) {
           return !q.staff_only;
-        });
+        }), system);
         const result = await addOrUpdateItem(packed.cart, product, {
           cart_item_id: body.cart_item_id,
           quantity: body.quantity,

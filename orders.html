@@ -2353,6 +2353,9 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
                 <input id="set-cook-rate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="9.50" style="max-width:180px">
                 <span class="field-hint">Leave blank to turn off. Changes apply to new orders and edits; existing order lines keep the rate they were ordered at.</span>
               </div>
+              <div class="field"><label class="chk" style="display:flex;gap:8px;align-items:center"><input id="set-cook-online" type="checkbox" style="width:auto;margin:0"> Show cooking &amp; glazing options in the online shop</label>
+                <span class="field-hint">Untick to hide them from customers (online shop and their order page). Staff can still add cooking and glazing in the backend, and orders already placed keep theirs.</span>
+              </div>
               <div class="field"><label class="chk" style="display:flex;gap:8px;align-items:center"><input id="set-cook-min-on" type="checkbox" style="width:auto;margin:0"> Minimum cooking fee per item</label>
                 <input id="set-cook-min" type="number" min="0" step="0.01" inputmode="decimal" placeholder="20.00" style="max-width:180px">
                 <span class="field-hint">Cooking is charged at whichever is greater: kg × the rate, or this minimum. E.g. a 1.5 kg roll at $9.50/kg is $14.25, so the $20 minimum applies.</span>
@@ -9916,6 +9919,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       }
       var cook = (s.settings && s.settings.cooking) || {};
       if ($('set-cook-rate')) $('set-cook-rate').value = cook.rate_cents_per_kg != null ? centsToDollarsInput(cook.rate_cents_per_kg) : '';
+      if ($('set-cook-online')) $('set-cook-online').checked = cook.show_online !== false;
       if ($('set-cook-min-on')) $('set-cook-min-on').checked = cook.min_on === true;
       if ($('set-cook-min')) $('set-cook-min').value = cook.min_cents != null ? centsToDollarsInput(cook.min_cents) : '';
       if ($('set-cook-words')) $('set-cook-words').value = Array.isArray(cook.words) && cook.words.length ? cook.words.join(', ') : '';
@@ -10108,6 +10112,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
             storefront: storefront,
             cooking: Object.assign({}, existing.cooking || {}, {
               rate_cents_per_kg: $('set-cook-rate') && $('set-cook-rate').value !== '' ? dollarsToCents($('set-cook-rate').value) : null,
+              show_online: $('set-cook-online') ? $('set-cook-online').checked : !(existing.cooking && existing.cooking.show_online === false),
               min_on: $('set-cook-min-on') ? $('set-cook-min-on').checked : !!(existing.cooking && existing.cooking.min_on),
               min_cents: $('set-cook-min') && $('set-cook-min').value !== '' ? dollarsToCents($('set-cook-min').value) : null,
               words: $('set-cook-words') ? $('set-cook-words').value.split(',').map(function (w) { return w.trim().toLowerCase(); }).filter(Boolean).slice(0, 30) : (existing.cooking && existing.cooking.words) || undefined,
