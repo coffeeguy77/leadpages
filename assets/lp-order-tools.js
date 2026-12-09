@@ -31,7 +31,7 @@
 
   function describe(s) {
     var parts = [];
-    parts.push('Products: ' + (s.product_q || '—').split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(' or '));
+    parts.push('Products: ' + (s.product_q || '—').split(',').map(function (x) { return x.trim().replace(/^=/, ''); }).filter(Boolean).join(' or '));
     if (s.refine) parts.push('must include: ' + s.refine.split(',').map(function (x) { return x.trim(); }).filter(Boolean).join(' + '));
     if (s.mode === 'exact') parts.push('exact name');
     if (s.date_mode === 'next_days') parts.push('next ' + (s.days || 7) + ' days');
@@ -141,7 +141,7 @@
       if (act === 'save') {
         var now = H().ps.get();
         if (!now.product_q) { toast('Type what to search for first (e.g. turkey)', 'err'); return; }
-        var guess = now.product_q.split(',')[0].trim();
+        var guess = now.product_q.split(',')[0].trim().replace(/^=/, '');
         guess = guess.charAt(0).toUpperCase() + guess.slice(1) + (now.refine ? ' ' + now.refine.split(',')[0].trim() : '');
         var label = window.prompt('Name this search (e.g. Turkeys, Hams, Ham cooked)', guess);
         if (!label || !label.trim()) return;

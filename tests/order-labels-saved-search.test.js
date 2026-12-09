@@ -77,3 +77,24 @@ test('wired into orders.html', () => {
   const nav = require('../assets/lp-order-admin-nav.js');
   assert.strictEqual(nav.routeMeta('settings-labels').settingsSection, 'labels');
 });
+
+test('ticked products: "=name" is that exact product, plain words still every size', () => {
+  const q = '=HAM - Half 3.5-4, =TURKEY - Whole 3-3.5 kg, sausage';
+  assert.ok(PS.productMatchesItem(item('HAM - Half 3.5-4'), q, 'partial', ''));
+  assert.ok(!PS.productMatchesItem(item('HAM - Whole 7'), q, 'partial', ''));
+  assert.ok(PS.productMatchesItem(item('TURKEY - Whole 3-3.5 kg'), q, 'partial', ''));
+  assert.ok(!PS.productMatchesItem(item('TURKEY - Whole 4-4.8 kg'), q, 'partial', ''));
+  assert.ok(PS.productMatchesItem(item('SAUSAGES - Thin'), q, 'partial', ''));
+  assert.ok(PS.productMatchesItem(item('Beef, Lamb Mix'), '=Beef  Lamb Mix', 'partial', ''), 'commas in names dropped when ticked');
+  assert.ok(!PS.productMatchesItem(item('HAM - Half 3.5-4'), q, 'partial', 'glazed'), 'must-include still applies');
+  assert.ok(PS.productMatchesItem(item('TURKEY - Buff'), 'turkey', 'partial', ''), 'word = every size, as before');
+});
+
+test('product search sheet: tick list, Search button, results filter', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'orders.html'), 'utf8');
+  assert.match(html, /id="ps-go"/);
+  assert.match(html, /id="ps-picked"/);
+  assert.match(html, /id="ps-filter"/);
+  assert.match(html, /function psQuery\(opts\)/);
+  assert.match(html, /product_q: psQuery\(\),/);
+});

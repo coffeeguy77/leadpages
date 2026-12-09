@@ -37,7 +37,7 @@
 <script src="/assets/lp-order-admin-nav.js?v=labels-1"></script>
 <script src="/assets/lp-labels.js?v=1" defer></script>
 <script src="/assets/lp-order-kitchen.js?v=4" defer></script>
-<script src="/assets/lp-order-tools.js?v=1" defer></script>
+<script src="/assets/lp-order-tools.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/lp-order-admin-nav.css?v=contrast-1">
 <link rel="stylesheet" href="/assets/lp-order-product-editor.css">
 <link rel="stylesheet" href="/assets/lp-order-new-order.css">
@@ -461,6 +461,17 @@ html[data-theme="command-dark"] .led-warn,html[data-theme="neon-pink"] .led-warn
 .prod-combo-list li.muted:hover{background:transparent}
 .ps-combo{position:relative;min-width:200px;flex:1.5 1 220px}
 .ps-suggest-action{font-weight:700;color:var(--accent)}
+.ps-suggest-tick{display:flex;align-items:center;gap:8px}
+.ps-suggest-tick .ps-box{flex:0 0 auto;width:18px;height:18px;border:2px solid var(--ui-border-2,var(--line,#8a8a8a));border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;color:var(--accent)}
+.ps-suggest-tick.on{background:var(--ui-raised,rgba(127,127,127,.12))}
+.ps-suggest-tick.on .ps-box{border-color:var(--accent);background:var(--accent);color:var(--surface,#fff)}
+.ps-picked,.ps-filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}
+.ps-picked .lbl,.ps-filter .lbl{font-size:12px;font-weight:700;opacity:.8;margin-right:2px}
+.ps-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--ui-border-2,var(--line,#8a8a8a));background:var(--ui-raised,transparent);color:inherit;font:inherit;font-size:13px;cursor:pointer;max-width:100%}
+.ps-chip .x{font-weight:700;opacity:.7}
+.ps-chip.on{border-color:var(--accent);background:var(--accent);color:var(--surface,#fff)}
+.ps-chip .n{font-size:11px;opacity:.85}
+@media (max-width:640px){.ps-chip{font-size:14px;padding:7px 12px}}
 #ps-results .table-wrap{margin-top:10px;max-height:420px;overflow:auto}
 #ps-from-wrap.hide,#ps-to-wrap.hide,#ps-mode-menu.hide{display:none!important}
 .ps-mode-wrap{position:relative}
@@ -1604,7 +1615,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         </div>
         <div class="card" style="margin-top:16px" id="ps-card">
           <h3>Product search sheet</h3>
-          <p class="sub">Type <em>Ham</em> or <em>Turkey</em> to list matching lines from <strong>today onwards</strong>. Several products: separate with commas (<em>turkey, ham</em> = either). <em>Must also include</em> narrows the list (e.g. <em>cooked</em>, or <em>cooked, whole</em> = both). Click any column heading to sort A→Z / Z→A.</p>
+          <p class="sub">Type <em>Ham</em> or <em>Turkey</em> to list matching lines from <strong>today onwards</strong>. Several products: <strong>tick them</strong> in the list as you type (e.g. a 3.5 kg ham, a 3 kg turkey, and “All containing sausage”), then press <strong>Search</strong>. Or separate words with commas (<em>turkey, ham</em> = either). <em>Must also include</em> narrows the list (e.g. <em>cooked</em>, or <em>cooked, whole</em> = both). Click any column heading to sort A→Z / Z→A.</p>
           <div class="ss-current hide" id="ss-current"></div>
           <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
             <div class="ps-combo prod-combo" id="ps-combo">
@@ -1646,12 +1657,15 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
               <span>To</span>
               <input id="ps-to" type="date" title="End of range">
             </label>
+            <button class="btn solid" type="button" id="ps-go">Search</button>
             <button class="btn ghost" type="button" id="ps-refresh">Refresh</button>
             <button class="btn solid" type="button" id="ps-print">Print A4 list</button>
             <button class="btn ghost" type="button" data-ss="search-stickers" title="One sticker for every item in the results">Print stickers</button>
             <button class="btn ghost" type="button" data-ss="save">Save search</button>
           </div>
+          <div class="ps-picked hide" id="ps-picked" aria-live="polite"></div>
           <p class="sub hide" id="ps-status" style="margin:8px 0 0"></p>
+          <div class="ps-filter hide" id="ps-filter" role="group" aria-label="Show only"></div>
           <div id="ps-results" class="hide">
             <div class="table-wrap">
               <table class="oe">
@@ -12180,6 +12194,8 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
   var psLiveTimer = null;
   var psLiveSeq = 0;
   var psState = {
+    picks: [],       // ticked: { type: 'exact' | 'contains', value }
+    filterIdx: -1,   // results filter: -1 = all, else index into picks
     rows: [],
     lastQ: '',
     exactName: null,
@@ -12216,6 +12232,85 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 
+  function psPickIndex(type, value){
+    var v = String(value || '').toLowerCase();
+    for (var i = 0; i < psState.picks.length; i++) {
+      if (psState.picks[i].type === type && String(psState.picks[i].value).toLowerCase() === v) return i;
+    }
+    return -1;
+  }
+
+  function psTogglePick(type, value){
+    var i = psPickIndex(type, value);
+    if (i >= 0) psState.picks.splice(i, 1);
+    else psState.picks.push({ type: type, value: String(value) });
+    psState.filterIdx = -1;
+    setPsMode('partial', null, { unlock: true });
+    renderPsPicked();
+  }
+
+  /** The search sent to the server: ticked products ("=exact name", or a word for all sizes), else the typed words. */
+  function psQuery(opts){
+    opts = opts || {};
+    var picks = psState.picks;
+    if (opts.filtered && psState.filterIdx >= 0 && picks[psState.filterIdx]) picks = [picks[psState.filterIdx]];
+    if (picks.length) {
+      return picks.map(function(p){
+        return p.type === 'exact' ? '=' + String(p.value).replace(/,/g, ' ').replace(/\s+/g, ' ').trim() : String(p.value).replace(/,/g, ' ').trim();
+      }).join(', ');
+    }
+    return ($('ps-q') && $('ps-q').value || '').trim();
+  }
+
+  function psPicksFromQuery(q){
+    var out = [];
+    String(q || '').split(',').forEach(function(t){
+      t = t.trim();
+      if (!t) return;
+      if (t.charAt(0) === '=') out.push({ type: 'exact', value: t.slice(1).trim() });
+      else out.push({ type: 'contains', value: t });
+    });
+    return out.some(function(p){ return p.type === 'exact'; }) ? out : [];
+  }
+
+  function psPickLabel(p){
+    return p.type === 'exact' ? p.value : 'All containing “' + p.value + '”';
+  }
+
+  function renderPsPicked(){
+    var box = $('ps-picked');
+    if (!box) return;
+    if (!psState.picks.length) { box.classList.add('hide'); box.innerHTML = ''; return; }
+    box.classList.remove('hide');
+    box.innerHTML = '<span class="lbl">Ticked (' + psState.picks.length + '):</span>' +
+      psState.picks.map(function(p, i){
+        return '<button type="button" class="ps-chip" data-ps-unpick="' + i + '" title="Remove">' + esc(psPickLabel(p)) + ' <span class="x" aria-hidden="true">×</span></button>';
+      }).join('') +
+      '<button type="button" class="btn ghost" data-ps-clear="1">Clear</button>' +
+      '<span class="sub" style="margin:0">Typing finds more products to tick — press <strong>Search</strong> when ready.</span>';
+  }
+
+  /** Client-side check for the results filter chips (same idea as the server match). */
+  function psRowMatchesPick(r, p){
+    var name = String(r.product_name || '').toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    if (p.type === 'exact') return name === String(p.value).toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    var hay = (String(r.product_name || '') + ' ' + String(r.product_sku || '') + ' ' + String(r.options || '')).toLowerCase();
+    return hay.indexOf(String(p.value).toLowerCase()) >= 0;
+  }
+
+  function renderPsFilter(allRows){
+    var box = $('ps-filter');
+    if (!box) return;
+    if (psState.picks.length < 2 || !(allRows || []).length) { box.classList.add('hide'); box.innerHTML = ''; return; }
+    box.classList.remove('hide');
+    var html = '<span class="lbl">Show:</span><button type="button" class="ps-chip' + (psState.filterIdx < 0 ? ' on' : '') + '" data-ps-filter="-1">All <span class="n">' + allRows.length + '</span></button>';
+    psState.picks.forEach(function(p, i){
+      var n = allRows.filter(function(r){ return psRowMatchesPick(r, p); }).length;
+      html += '<button type="button" class="ps-chip' + (psState.filterIdx === i ? ' on' : '') + '" data-ps-filter="' + i + '">' + esc(psPickLabel(p)) + ' <span class="n">' + n + '</span></button>';
+    });
+    box.innerHTML = html;
+  }
+
   function renderPsSuggest(q){
     var list = $('ps-suggest');
     if (!list) return;
@@ -12226,13 +12321,18 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       return;
     }
     var items = filterProducts(needle);
+    var allOn = psPickIndex('contains', needle) >= 0;
     var html = '';
-    html += '<li data-ps-action="contains" class="ps-suggest-action">Show all orders containing “' + esc(needle) + '”</li>';
+    html += '<li data-ps-tick-contains="1" class="ps-suggest-tick ps-suggest-action' + (allOn ? ' on' : '') + '" title="Every size / product containing this word">' +
+      '<span class="ps-box" aria-hidden="true">' + (allOn ? '✓' : '') + '</span>All containing “' + esc(needle) + '” (every size)</li>';
     if (!items.length) {
-      html += '<li class="muted">No catalogue matches — searching order lines for “' + esc(needle) + '”</li>';
+      html += '<li class="muted">No catalogue matches — tick the line above, or press Search for order lines containing “' + esc(needle) + '”</li>';
     } else {
       html += items.map(function(p){
-        return '<li data-ps-id="' + esc(p.id) + '" title="Exact product only">' + esc(productLabel(p)) + ' <span class="notice">(exact)</span></li>';
+        var name = p.name || productLabel(p);
+        var on = psPickIndex('exact', name) >= 0;
+        return '<li data-ps-id="' + esc(p.id) + '" class="ps-suggest-tick' + (on ? ' on' : '') + '" title="Tick to add this exact product">' +
+          '<span class="ps-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + esc(productLabel(p)) + '</li>';
       }).join('');
     }
     list.innerHTML = html;
@@ -12242,22 +12342,16 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         ev.preventDefault();
         var p = (state.products || []).find(function(x){ return x.id === li.getAttribute('data-ps-id'); });
         if (!p) return;
-        var name = p.name || productLabel(p);
-        if ($('ps-q')) $('ps-q').value = name;
-        setPsMode('exact', name, { lock: true });
-        list.classList.add('hide');
-        list.innerHTML = '';
-        previewProductSheet({ live: true });
+        psTogglePick('exact', p.name || productLabel(p));
+        renderPsSuggest($('ps-q') ? $('ps-q').value : needle);
       });
     });
-    var contains = list.querySelector('[data-ps-action="contains"]');
+    var contains = list.querySelector('[data-ps-tick-contains]');
     if (contains) {
       contains.addEventListener('mousedown', function(ev){
         ev.preventDefault();
-        setPsMode('partial', null, { unlock: true });
-        list.classList.add('hide');
-        list.innerHTML = '';
-        previewProductSheet({ live: true });
+        psTogglePick('contains', needle);
+        renderPsSuggest($('ps-q') ? $('ps-q').value : needle);
       });
     }
   }
@@ -12316,7 +12410,9 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     var empty = $('ps-empty');
     var status = $('ps-status');
     if (!tbody) return;
-    var sorted = sortPsRowsLocal(rows || []);
+    renderPsFilter(rows || []);
+    var fp = psState.filterIdx >= 0 ? psState.picks[psState.filterIdx] : null;
+    var sorted = sortPsRowsLocal((rows || []).filter(function(r){ return !fp || psRowMatchesPick(r, fp); }));
     psState.rawRows = rows || [];
     psState.rows = sorted;
     psState.lastMeta = meta;
@@ -12385,7 +12481,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
   async function previewProductSheet(opts){
     opts = opts || {};
     if (!requireSite()) return;
-    var q = ($('ps-q') && $('ps-q').value || '').trim();
+    var q = psQuery();
     var refine = ($('ps-refine') && $('ps-refine').value || '').trim();
     var status = $('ps-status');
     if (!q) {
@@ -12393,7 +12489,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       renderPsResults([], { searched: false });
       return;
     }
-    var mode = resolvePsModeForQuery(q);
+    var mode = psState.picks.length ? 'partial' : resolvePsModeForQuery(q);
     var range = psDateRange();
     if (!range) {
       if (!opts.live) toast('Pick a date', 'err');
@@ -12449,12 +12545,12 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
 
   function printProductSheet(autoprint){
     if (!requireSite()) return;
-    var q = ($('ps-q') && $('ps-q').value || '').trim();
+    var q = psQuery({ filtered: true });
     if (!q) { toast('Enter a product name', 'err'); return; }
     var refine = ($('ps-refine') && $('ps-refine').value || '').trim();
     var range = psDateRange();
     if (!range) { toast('Pick a date', 'err'); return; }
-    var mode = resolvePsModeForQuery(q);
+    var mode = psState.picks.length ? 'partial' : resolvePsModeForQuery(q);
     var extra =
       'format=product_sheet' +
       '&product_q=' + encodeURIComponent(q) +
@@ -12486,15 +12582,15 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         }
       }
       renderPsSuggest($('ps-q').value);
-      schedulePsLiveSearch();
+      if (!psState.picks.length) schedulePsLiveSearch();
     });
     $('ps-q').addEventListener('keydown', function(ev){
       if (ev.key === 'Escape') { closePsSuggest(); closePsModeMenu(); return; }
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        setPsMode('partial', null, { unlock: true });
+        if (!psState.picks.length) setPsMode('partial', null, { unlock: true });
         closePsSuggest();
-        previewProductSheet({ live: true });
+        previewProductSheet({ live: false });
       }
     });
     $('ps-q').addEventListener('blur', function(){ setTimeout(closePsSuggest, 160); });
@@ -12567,6 +12663,27 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       });
     }
     if ($('ps-refresh')) $('ps-refresh').addEventListener('click', function(){ previewProductSheet({ live: false }); });
+    if ($('ps-go')) $('ps-go').addEventListener('click', function(){
+      closePsSuggest();
+      psState.filterIdx = -1;
+      if (!psQuery()) { toast('Type a product, or tick some products first', 'err'); return; }
+      previewProductSheet({ live: false });
+    });
+    if ($('ps-picked')) $('ps-picked').addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-ps-unpick],[data-ps-clear]') : null;
+      if (!b) return;
+      if (b.hasAttribute('data-ps-clear')) psState.picks = [];
+      else psState.picks.splice(Number(b.getAttribute('data-ps-unpick')), 1);
+      psState.filterIdx = -1;
+      renderPsPicked();
+      if ($('ps-q') && document.activeElement === $('ps-q')) renderPsSuggest($('ps-q').value);
+    });
+    if ($('ps-filter')) $('ps-filter').addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-ps-filter]') : null;
+      if (!b) return;
+      psState.filterIdx = Number(b.getAttribute('data-ps-filter'));
+      renderPsResults(psState.rawRows || [], psState.lastMeta || { searched: true });
+    });
     if ($('ps-print')) $('ps-print').addEventListener('click', function(){ printProductSheet(false); });
   }
 
@@ -12596,7 +12713,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     ps: {
       get: function () {
         return {
-          product_q: String(($('ps-q') && $('ps-q').value) || '').trim(),
+          product_q: psQuery(),
           refine: String(($('ps-refine') && $('ps-refine').value) || '').trim(),
           mode: ($('ps-mode') && $('ps-mode').value) === 'exact' ? 'exact' : 'partial',
           date_mode: ($('ps-date-mode') && $('ps-date-mode').value) || 'from_today',
@@ -12606,9 +12723,12 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         };
       },
       set: function (sv) {
-        if ($('ps-q')) $('ps-q').value = sv.product_q || '';
+        psState.picks = psPicksFromQuery(sv.product_q);
+        psState.filterIdx = -1;
+        renderPsPicked();
+        if ($('ps-q')) $('ps-q').value = psState.picks.length ? '' : (sv.product_q || '');
         if ($('ps-refine')) $('ps-refine').value = sv.refine || '';
-        if (sv.mode === 'exact') setPsMode('exact', sv.product_q || '', { lock: true });
+        if (sv.mode === 'exact' && !psState.picks.length) setPsMode('exact', sv.product_q || '', { lock: true });
         else setPsMode('partial', null, { unlock: true });
         if ($('ps-date-mode')) $('ps-date-mode').value = sv.date_mode || 'from_today';
         if ($('ps-days')) $('ps-days').value = sv.days || 7;

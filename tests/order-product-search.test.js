@@ -115,7 +115,7 @@ test('orders.html product search sheet UX hooks', function () {
   assert.match(html, /from_today/);
   assert.match(html, /data-ps-sort="name"/);
   assert.match(html, /wireProductSearchSheet/);
-  assert.match(html, /Show all orders containing/);
+  assert.match(html, /All containing “/);
   assert.match(html, /Print A4 list/);
 });
 
