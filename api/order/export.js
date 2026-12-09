@@ -75,9 +75,7 @@ module.exports = async function (req, res) {
       (orders || []).forEach(function (o) {
         byId[o.id] = o;
       });
-      const { data: items } = ids.length
-        ? await admin.from('order_items').select('*').in('order_id', ids)
-        : { data: [] };
+      const items = ids.length ? await require('../../lib/order/batch-load').itemsForOrders(admin, ids) : [];
       const rows = (items || []).map(function (it) {
         const o = byId[it.order_id] || {};
         return Object.assign({}, it, {
@@ -133,9 +131,7 @@ module.exports = async function (req, res) {
       const ids = (orders || []).map(function (o) {
         return o.id;
       });
-      const { data: items } = ids.length
-        ? await admin.from('order_items').select('*').in('order_id', ids)
-        : { data: [] };
+      const items = ids.length ? await require('../../lib/order/batch-load').itemsForOrders(admin, ids) : [];
       const packed = (orders || []).map(function (o) {
         return {
           status: o.status,

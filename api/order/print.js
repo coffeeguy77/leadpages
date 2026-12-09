@@ -34,23 +34,25 @@ async function loadOrderWithItems(admin, orderId, siteId) {
 }
 
 async function loadOrdersForDateRange(admin, systemId, siteId, fromDate, toDate) {
-  var q = admin
-    .from('order_orders')
-    .select('*')
-    .eq('order_system_id', systemId)
-    .eq('site_id', siteId)
-    .gte('pickup_date', fromDate)
-    .not('status', 'in', '("draft","cancelled","refunded")')
-    .order('pickup_date')
-    .order('order_number');
-  if (toDate) q = q.lte('pickup_date', toDate);
-  const { data: orders, error } = await q;
-  if (error) throw error;
+  const orders = await require('../../lib/order/batch-load').allRows(function () {
+    var qq = admin
+      .from('order_orders')
+      .select('*')
+      .eq('order_system_id', systemId)
+      .eq('site_id', siteId)
+      .gte('pickup_date', fromDate)
+      .not('status', 'in', '("draft","cancelled","refunded")')
+      .order('pickup_date')
+      .order('order_number')
+      .order('id');
+    if (toDate) qq = qq.lte('pickup_date', toDate);
+    return qq;
+  });
   const ids = (orders || []).map(function (o) {
     return o.id;
   });
   if (!ids.length) return [];
-  const { data: items } = await admin.from('order_items').select('*').in('order_id', ids).order('sort_order');
+  const items = await require('../../lib/order/batch-load').itemsForOrders(admin, ids);
   const byOrder = {};
   (orders || []).forEach(function (o) {
     byOrder[o.id] = Object.assign({}, o, { items: [] });
@@ -76,7 +78,7 @@ async function loadOrdersForDate(admin, systemId, siteId, pickupDate) {
     return o.id;
   });
   if (!ids.length) return [];
-  const { data: items } = await admin.from('order_items').select('*').in('order_id', ids).order('sort_order');
+  const items = await require('../../lib/order/batch-load').itemsForOrders(admin, ids);
   const byOrder = {};
   (orders || []).forEach(function (o) {
     byOrder[o.id] = Object.assign({}, o, { items: [] });

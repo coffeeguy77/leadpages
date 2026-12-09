@@ -461,6 +461,7 @@ html[data-theme="command-dark"] .led-warn,html[data-theme="neon-pink"] .led-warn
 .prod-combo-list li.muted:hover{background:transparent}
 .ps-combo{position:relative;min-width:200px;flex:1.5 1 220px}
 .ps-suggest-action{font-weight:700;color:var(--accent)}
+#ps-suggest{max-height:min(60vh,420px)}
 .ps-suggest-tick{display:flex;align-items:center;gap:8px}
 .ps-suggest-tick .ps-box{flex:0 0 auto;width:18px;height:18px;border:2px solid var(--ui-border-2,var(--line,#8a8a8a));border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;color:var(--accent)}
 .ps-suggest-tick.on{background:var(--ui-raised,rgba(127,127,127,.12))}
@@ -1605,14 +1606,6 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           </div>
           <p class="empty hide" id="supply-empty">No supply lines for this date.</p>
         </div>
-        <div class="card" style="margin-top:16px" id="ss-card">
-          <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center">
-            <h3 style="margin:0;flex:1">Saved searches <span class="kt-muted" id="ss-count"></span></h3>
-            <input id="ss-q" type="search" placeholder="Search your saved searches…" style="min-width:220px" autocomplete="off">
-          </div>
-          <p class="sub">One tap runs a saved search (e.g. <em>Turkeys</em>, <em>Hams</em>, <em>Ham cooked</em>). Change its dates below to narrow the results, then update it or leave it.</p>
-          <div id="ss-list" class="ss-list"></div>
-        </div>
         <div class="card" style="margin-top:16px" id="ps-card">
           <h3>Product search sheet</h3>
           <p class="sub">Type <em>Ham</em> or <em>Turkey</em> to list matching lines from <strong>today onwards</strong>. Several products: <strong>tick them</strong> in the list as you type (e.g. a 3.5 kg ham, a 3 kg turkey, and “All containing sausage”), then press <strong>Search</strong>. Or separate words with commas (<em>turkey, ham</em> = either). <em>Must also include</em> narrows the list (e.g. <em>cooked</em>, or <em>cooked, whole</em> = both). Click any column heading to sort A→Z / Z→A.</p>
@@ -1684,6 +1677,14 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
             </div>
           </div>
           <p class="empty hide" id="ps-empty">No matching order lines for this product and date.</p>
+        </div>
+        <div class="card" style="margin-top:16px" id="ss-card">
+          <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center">
+            <h3 style="margin:0;flex:1">Saved searches <span class="kt-muted" id="ss-count"></span></h3>
+            <input id="ss-q" type="search" placeholder="Search your saved searches…" style="min-width:220px" autocomplete="off">
+          </div>
+          <p class="sub">One tap runs a saved search (e.g. <em>Turkeys</em>, <em>Hams</em>, <em>Ham cooked</em>). Change its dates below to narrow the results, then update it or leave it.</p>
+          <div id="ss-list" class="ss-list"></div>
         </div>
       </section>
 
@@ -12596,7 +12597,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         previewProductSheet({ live: false });
       }
     });
-    $('ps-q').addEventListener('blur', function(){ setTimeout(closePsSuggest, 160); });
+    // (No close on blur: on tablets a tap on the list blurs the box. Tapping elsewhere or Escape closes it.)
 
     if ($('ps-refine')) {
       $('ps-refine').addEventListener('input', function(){ schedulePsLiveSearch(); });
@@ -12668,14 +12669,15 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       });
     }
     // The product drop-down closes when you tap anywhere else (so it never covers Print / Search).
-    document.addEventListener('mousedown', function(ev){
+    // Capture phase: runs before the list redraws itself on a tick, so ticking never closes it.
+    function psOutsideTap(ev){
       var combo = $('ps-combo');
-      if (combo && !combo.contains(ev.target)) closePsSuggest();
-    });
-    document.addEventListener('touchstart', function(ev){
-      var combo = $('ps-combo');
-      if (combo && !combo.contains(ev.target)) closePsSuggest();
-    }, { passive: true });
+      var t = ev.target;
+      if (!combo || !t || !t.isConnected) return;
+      if (!combo.contains(t)) closePsSuggest();
+    }
+    document.addEventListener('mousedown', psOutsideTap, true);
+    document.addEventListener('touchstart', psOutsideTap, { passive: true, capture: true });
     if ($('ps-refresh')) $('ps-refresh').addEventListener('click', function(){ previewProductSheet({ live: false }); });
     if ($('ps-go')) $('ps-go').addEventListener('click', function(){
       closePsSuggest();
