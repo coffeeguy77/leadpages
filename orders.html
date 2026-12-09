@@ -12656,15 +12656,26 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       });
     }
 
+    // Changing the dates runs the search straight away — a blank Product box means every product.
     ['ps-from', 'ps-to', 'ps-days'].forEach(function(id){
-      if ($(id)) $(id).addEventListener('change', function(){ schedulePsLiveSearch(); });
+      if ($(id)) $(id).addEventListener('change', function(){ closePsSuggest(); previewProductSheet({ live: true, allIfEmpty: true }); });
     });
     if ($('ps-date-mode')) {
       $('ps-date-mode').addEventListener('change', function(){
         syncPsDateModeUi();
-        schedulePsLiveSearch();
+        closePsSuggest();
+        previewProductSheet({ live: true, allIfEmpty: true });
       });
     }
+    // The product drop-down closes when you tap anywhere else (so it never covers Print / Search).
+    document.addEventListener('mousedown', function(ev){
+      var combo = $('ps-combo');
+      if (combo && !combo.contains(ev.target)) closePsSuggest();
+    });
+    document.addEventListener('touchstart', function(ev){
+      var combo = $('ps-combo');
+      if (combo && !combo.contains(ev.target)) closePsSuggest();
+    }, { passive: true });
     if ($('ps-refresh')) $('ps-refresh').addEventListener('click', function(){ previewProductSheet({ live: false }); });
     if ($('ps-go')) $('ps-go').addEventListener('click', function(){
       closePsSuggest();
