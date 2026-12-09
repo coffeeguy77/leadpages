@@ -133,6 +133,12 @@ module.exports = async function (req, res) {
       if (req.query && req.query.pickup_date) q = q.eq('pickup_date', req.query.pickup_date);
       if (req.query && req.query.price_tbc === '1') q = q.eq('has_unknown_prices', true);
       if (req.query && req.query.editing_state) q = q.eq('editing_state', req.query.editing_state);
+      // Exact order number: "1" is ORD-2026-00001 only (not 11 or 21); the prefix isn't typed.
+      const numDigits = req.query && req.query.num != null ? (String(req.query.num).match(/(\d+)\s*$/) || [])[1] : null;
+      if (numDigits) {
+        const n = String(parseInt(numDigits, 10));
+        q = q.filter('order_number', 'match', '(^|[^0-9])0*' + n + '$');
+      }
       if (req.query && req.query.q) {
         const s = '%' + String(req.query.q).slice(0, 80) + '%';
         q = q.or(

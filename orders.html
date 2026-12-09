@@ -1018,6 +1018,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           <p class="sub">Search, filter, and open order details.</p>
           <div class="toolbar">
             <input id="orders-q" type="search" placeholder="Search name, phone, order #…">
+            <input id="orders-num" type="search" inputmode="numeric" placeholder="Order no. e.g. 1" aria-label="Exact order number" title="Exact order number — just the number after ORD-2026- (1 finds order 1 only, not 11)" style="max-width:150px">
             <select id="orders-status">
               <option value="active">Active (hide archived)</option>
               <option value="">All statuses</option>
@@ -3970,6 +3971,12 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       var q = $('orders-q').value.trim();
       var st = $('orders-status').value;
       var extra = '';
+      var num = $('orders-num') ? $('orders-num').value.trim() : '';
+      if (num && /\d/.test(num)) {
+        // Exact order number: finds that order whatever its status (active, archived, voided).
+        extra = 'num=' + encodeURIComponent(num);
+        q = ''; st = '';
+      }
       if (q) extra += 'q=' + encodeURIComponent(q);
       if (st === 'active') extra += (extra ? '&' : '') + 'active=1';
       else if (st === 'archived') extra += (extra ? '&' : '') + 'status=archived';
@@ -3980,6 +3987,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       if (xf.editing_state) extra += (extra ? '&' : '') + 'editing_state=' + encodeURIComponent(xf.editing_state);
       if (xf.price_tbc) extra += (extra ? '&' : '') + 'price_tbc=' + encodeURIComponent(xf.price_tbc);
       if ($('orders-cooked') && $('orders-cooked').value === '1') extra += (extra ? '&' : '') + 'cooked=1&limit=300';
+      if (num && /\d/.test(num)) extra = 'num=' + encodeURIComponent(num);
       var remindBtn = $('orders-remind-all');
       if (remindBtn) {
         var showRemind = st === 'awaiting_deposit';
@@ -11759,6 +11767,9 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     if (!document.hidden && state.currentView === 'dashboard') tickDashCutoff();
   });
   $('orders-q').addEventListener('keydown', function(e){
+    if (e.key === 'Enter') loadOrders();
+  });
+  if ($('orders-num')) $('orders-num').addEventListener('keydown', function(e){
     if (e.key === 'Enter') loadOrders();
   });
   if ($('no-add-line')) $('no-add-line').addEventListener('click', addNewLine);

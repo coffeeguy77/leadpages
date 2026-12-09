@@ -42,3 +42,15 @@ test('wired in: print endpoint, Pickup Day button, order screen, settings, migra
   assert.match(html, /id="set-checkout-mode"/);
   assert.match(read('db/migrations/20261209_order_closed_in_shop.sql'), /closed_in_shop_at timestamptz/);
 });
+
+test('exact order number search: 1 matches ORD-2026-00001 only, not 11', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const api = read('api/order/orders.js');
+  assert.match(api, /q\.filter\('order_number', 'match', '\(\^\|\[\^0-9\]\)0\*' \+ n \+ '\$'\)/);
+  const re = (n) => new RegExp('(^|[^0-9])0*' + String(parseInt(n, 10)) + '$');
+  assert.ok(re('1').test('ORD-2026-00001'));
+  assert.ok(!re('1').test('ORD-2026-00011'));
+  assert.ok(!re('1').test('ORD-2026-00021'));
+  assert.ok(re('011').test('ORD-2026-00011'));
+  assert.match(read('orders.html'), /id="orders-num"/);
+});
