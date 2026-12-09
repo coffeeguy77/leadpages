@@ -1891,6 +1891,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
             <h3 style="margin:0;flex:1">Pickup Day View</h3>
             <input id="pd-date" type="date">
             <button class="btn solid" type="button" id="pd-load">Load day</button>
+            <button class="btn ghost" type="button" id="pd-print-copies" title="One A4 customer copy per order, with a tick box by the time, plus a checklist page">Print customer copies (whole day)</button>
             <button class="btn ghost" type="button" id="pd-print-run">Print run sheet</button>
             <button class="btn ghost" type="button" id="pd-print-exceptions">Print exceptions</button>
             <button class="btn ghost" type="button" id="pd-print-labels">Print labels</button>
@@ -2202,6 +2203,16 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
               <div class="field"><label for="set-deposit">Deposit amount (dollars)</label>
                 <input id="set-deposit" type="number" min="0" step="0.01" placeholder="50.00">
               </div>
+            </div>
+
+            <h4 class="section-title">Checkout</h4>
+            <div class="field"><label for="set-checkout-mode">How orders are finished off</label>
+              <select id="set-checkout-mode" style="max-width:520px">
+                <option value="platform">1. All through the platform — weigh each item here, final bill, then mark collected</option>
+                <option value="shop">2. Deposit online, checkout in the shop — weigh and pay on the shop till, then “Shop sale”</option>
+                <option value="both">3. Either, per order — “Shop sale” or the full platform checkout</option>
+              </select>
+              <span class="field-hint">Option 2: each order gets a <strong>Shop sale — close order</strong> button and no weights are needed. Option 3: Shop sale skips the weights; Mark collected / completed still asks for them. The deposit rule above works the same in every option.</span>
             </div>
 
             <h4 class="section-title">Deposit reminders</h4>
@@ -4630,11 +4641,20 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         esc(new Date(o.effective_cutoff_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) +
         (o.cutoff_reason ? ' · ' + esc(o.cutoff_reason) : '') + '</p>';
     }
+    var coMode = data.checkout_mode || 'platform';
+    if (o.closed_in_shop_at) {
+      html += '<p class="od-note"><strong>Closed as a shop sale</strong> — final bill done at the shop till · ' +
+        esc(new Date(o.closed_in_shop_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</p>';
+    }
+    if (coMode !== 'platform' && !o.closed_in_shop_at && ['cancelled', 'refunded'].indexOf(o.status) < 0) {
+      html += '<div class="od-btns"><button class="btn solid" type="button" data-act="shop-sale">Shop sale — close order</button></div>';
+      html += '<p class="od-note">Weighed and paid over the counter on the shop till. Closes the order off — no weights needed here.</p>';
+    }
     html += '<div class="od-btns">';
     html += '<button class="btn ghost" type="button" data-act="lock">Lock</button>';
     html += '<button class="btn ghost" type="button" data-act="ready">Mark ready</button>';
     html += '<button class="btn ghost" type="button" data-act="collected">Mark collected</button>';
-    html += '<button class="btn solid" type="button" data-act="completed">Mark completed</button>';
+    html += '<button class="btn ' + (coMode === 'platform' ? 'solid' : 'ghost') + '" type="button" data-act="completed">Mark completed</button>';
     html += !isVoided
       ? '<button class="btn ghost danger" type="button" data-act="void">Void order</button>'
       : '<button class="btn ghost" type="button" data-act="restore">Restore order</button>';
@@ -5105,6 +5125,14 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           body: { site_id: state.siteId, action: 'lock_order', order_id: order.id }
         });
         toast('Order locked', 'ok');
+        await openOrderDetail(order.id);
+      } else if (act === 'shop-sale') {
+        if (!confirm('Close ' + (order.order_number || 'this order') + ' as a shop sale?\n\nUse this when it has been weighed and paid on the shop till. The order is closed off here — no weights needed.')) { btn.disabled = false; return; }
+        await api('/api/order/orders', {
+          method: 'POST',
+          body: { site_id: state.siteId, action: 'set_status', order_id: order.id, status: 'completed', shop_sale: true }
+        });
+        toast('Closed as a shop sale', 'ok');
         await openOrderDetail(order.id);
       } else if (act === 'ready' || act === 'collected' || act === 'completed') {
         await api('/api/order/orders', {
@@ -9880,6 +9908,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       var data = await api('/api/order/system?' + siteQuery());
       var s = data.system || {};
       $('set-payment').value = s.payment_rule || 'none';
+      if ($('set-checkout-mode')) $('set-checkout-mode').value = ['platform', 'shop', 'both'].indexOf((s.settings || {}).checkout_mode) >= 0 ? s.settings.checkout_mode : 'platform';
       $('set-deposit').value = s.deposit_amount_cents != null ? (Number(s.deposit_amount_cents) / 100).toFixed(2) : '';
       $('set-cutoff-mode').value = s.default_cutoff_mode === 'weekday_rule' ? 'weekday_rule' : (s.default_cutoff_mode || 'days_before');
       $('set-cutoff-value').value = s.default_cutoff_value != null ? s.default_cutoff_value : '';
@@ -10108,6 +10137,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
             return ['email'];
           })(),
           settings: Object.assign({}, existing, {
+            checkout_mode: $('set-checkout-mode') ? $('set-checkout-mode').value : (existing.checkout_mode || 'platform'),
             payments: payments,
             storefront: storefront,
             cooking: Object.assign({}, existing.cooking || {}, {
@@ -12026,6 +12056,11 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     var d = $('pd-date') && $('pd-date').value;
     if (!d) { toast('Choose a pickup date first', 'err'); return; }
     openPrint('pickup_date=' + encodeURIComponent(d) + '&format=day_run');
+  });
+  if ($('pd-print-copies')) $('pd-print-copies').addEventListener('click', function(){
+    var d = $('pd-date') && $('pd-date').value;
+    if (!d) { toast('Choose a pickup date first', 'err'); return; }
+    openPrint('pickup_date=' + encodeURIComponent(d) + '&format=customer_copy&size=a4');
   });
   if ($('pd-print-exceptions')) $('pd-print-exceptions').addEventListener('click', function(){
     var d = $('pd-date') && $('pd-date').value;

@@ -166,8 +166,57 @@ module.exports = async function (req, res) {
 
     // Customer copy: the customer's own order page, printed over the counter (A4 or 80mm docket).
     if (String(format).toLowerCase() === 'customer_copy') {
+      // A whole pickup day: a checklist page, then one A4 customer copy per order (tick box by the time).
+      if (!orderId && pickupDate) {
+        const dayOrders = await loadOrdersForDate(admin, system.id, siteId, pickupDate);
+        const itemIds = [];
+        const orderIds = [];
+        dayOrders.forEach(function (o) {
+          orderIds.push(o.id);
+          (o.items || []).forEach(function (it) { itemIds.push(it.id); });
+        });
+        const [dAns, dPay, dSite] = await Promise.all([
+          itemIds.length ? admin.from('order_item_answers').select('*').in('order_item_id', itemIds) : Promise.resolve({ data: [] }),
+          orderIds.length ? admin.from('order_payments').select('*').in('order_id', orderIds).order('created_at') : Promise.resolve({ data: [] }),
+          admin
+            .from('sites')
+            .select('id,slug,business_name,cfg_logo:config->logo,cfg_phone:config->phoneText,cfg_phone2:config->phone,cfg_email:config->email')
+            .eq('id', siteId)
+            .maybeSingle()
+        ]);
+        const dsite = dSite.data || {};
+        try { await attachPortalQrToOrders(dayOrders, siteId, { qrWidth: 120 }); } catch (e) { console.error('order/print customer_copy day qr', e); }
+        const ansByItem = {};
+        (dAns.data || []).forEach(function (a) { (ansByItem[a.order_item_id] = ansByItem[a.order_item_id] || []).push(a); });
+        const payByOrder = {};
+        (dPay.data || []).forEach(function (pr) { (payByOrder[pr.order_id] = payByOrder[pr.order_id] || []).push(pr); });
+        return sendHtml(
+          res,
+          200,
+          require('../../lib/order/customer-copy').buildCustomerCopyDay({
+            system: system,
+            date: pickupDate,
+            autoprint: autoprint,
+            business: {
+              business_name: dsite.business_name || business.business_name,
+              logo_url: (dsite.cfg_logo && typeof dsite.cfg_logo === 'object' && dsite.cfg_logo.imageUrl) || null,
+              phone: dsite.cfg_phone || dsite.cfg_phone2 || null,
+              email: dsite.cfg_email || null
+            },
+            orders: dayOrders.map(function (o) {
+              const its = o.items || [];
+              return {
+                order: o,
+                items: its,
+                answer_rows: [].concat.apply([], its.map(function (it) { return ansByItem[it.id] || []; })),
+                payments: payByOrder[o.id] || []
+              };
+            })
+          })
+        );
+      }
       if (!orderId) {
-        return sendHtml(res, 400, buildPrintDocument({ format: 'slip', business: business, order: { order_number: 'order_id required' }, items: [] }));
+        return sendHtml(res, 400, buildPrintDocument({ format: 'slip', business: business, order: { order_number: 'order_id or pickup_date required' }, items: [] }));
       }
       const loaded = await loadOrderWithItems(admin, orderId, siteId);
       if (!loaded) {

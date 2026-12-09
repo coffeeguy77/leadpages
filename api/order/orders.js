@@ -89,6 +89,7 @@ module.exports = async function (req, res) {
         }
         return json(res, 200, {
           order: order,
+          checkout_mode: require('../../lib/order/checkout').checkoutMode(system),
           items: require('../../lib/order/price-display').applyKgOnly(system, (items || []).map(function (it) {
             const P = require('../../lib/order/pricing');
             return Object.assign({}, it, {
@@ -226,7 +227,16 @@ module.exports = async function (req, res) {
       if (action === 'set_status') {
         if (!body.order_id || !body.status) return json(res, 400, { error: 'order_id_and_status_required' });
         // Collected / completed is the final bill: every weighed item needs its weight first, so nothing is missed.
-        if (body.status === 'collected' || body.status === 'completed') {
+        // Shop sale: the shop's till does the final bill — close the order off (completed), no weights needed.
+        const CO = require('../../lib/order/checkout');
+        const shopSale = body.shop_sale === true;
+        if (shopSale) {
+          if (!CO.shopSaleAllowed(system)) {
+            return json(res, 400, { error: 'Shop sales are off. Turn them on in Settings → Payments → Checkout.', code: 'shop_sale_off' });
+          }
+          body.status = 'completed';
+        }
+        if ((body.status === 'collected' || body.status === 'completed') && CO.weightsRequiredToClose(system, shopSale)) {
           const { data: its, error: iErr } = await admin.from('order_items').select('*').eq('order_id', body.order_id).eq('site_id', siteId);
           if (iErr) throw iErr;
           const missing = require('../../lib/order/cooking').linesMissingWeight(its || []);
@@ -244,6 +254,10 @@ module.exports = async function (req, res) {
         if (body.status === 'collected') patch.collected_at = patch.updated_at;
         if (body.status === 'completed') patch.completed_at = patch.updated_at;
         if (body.status === 'cancelled') patch.cancelled_at = patch.updated_at;
+        if (shopSale) {
+          patch.closed_in_shop_at = patch.updated_at;
+          patch.collected_at = patch.updated_at;
+        }
         const { data, error } = await admin
           .from('order_orders')
           .update(patch)
@@ -263,7 +277,7 @@ module.exports = async function (req, res) {
           event_type: 'status_changed',
           actor_user_id: user.id,
           source: 'admin',
-          payload: { status: body.status }
+          payload: shopSale ? { status: body.status, shop_sale: true } : { status: body.status }
         });
         return json(res, 200, { order: data });
       }
