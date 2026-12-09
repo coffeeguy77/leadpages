@@ -1620,7 +1620,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
             <div class="ps-combo prod-combo" id="ps-combo">
               <label class="sub" for="ps-q" style="display:block;margin:0 0 4px">Product</label>
-              <input id="ps-q" type="search" placeholder="Ham, Turkey… (commas = either)" autocomplete="off" aria-autocomplete="list" aria-controls="ps-suggest">
+              <input id="ps-q" type="search" placeholder="Ham, Turkey… (blank = all products)" autocomplete="off" aria-autocomplete="list" aria-controls="ps-suggest">
               <ul id="ps-suggest" class="prod-combo-list hide" role="listbox"></ul>
             </div>
             <div>
@@ -12424,7 +12424,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         empty.classList.remove('hide');
         empty.textContent = meta.searched
           ? 'No matching order lines for this search.'
-          : 'Type a product name (e.g. Ham or Turkey) to see matching orders from today onwards.';
+          : 'Type a product (e.g. Ham or Turkey), tick several, or leave it blank and press Search for every product.';
       }
       if (status) {
         status.classList.remove('hide');
@@ -12486,8 +12486,12 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     var status = $('ps-status');
     if (!q) {
       setPsMode('partial', null, { unlock: true });
-      renderPsResults([], { searched: false });
-      return;
+      // Nothing typed: Search / Enter / date changes show every product (live typing just clears).
+      if (opts.live && !opts.allIfEmpty) {
+        renderPsResults([], { searched: false });
+        return;
+      }
+      q = '*';
     }
     var mode = psState.picks.length ? 'partial' : resolvePsModeForQuery(q);
     var range = psDateRange();
@@ -12545,8 +12549,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
 
   function printProductSheet(autoprint){
     if (!requireSite()) return;
-    var q = psQuery({ filtered: true });
-    if (!q) { toast('Enter a product name', 'err'); return; }
+    var q = psQuery({ filtered: true }) || '*';
     var refine = ($('ps-refine') && $('ps-refine').value || '').trim();
     var range = psDateRange();
     if (!range) { toast('Pick a date', 'err'); return; }
@@ -12666,7 +12669,6 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     if ($('ps-go')) $('ps-go').addEventListener('click', function(){
       closePsSuggest();
       psState.filterIdx = -1;
-      if (!psQuery()) { toast('Type a product, or tick some products first', 'err'); return; }
       previewProductSheet({ live: false });
     });
     if ($('ps-picked')) $('ps-picked').addEventListener('click', function(ev){
