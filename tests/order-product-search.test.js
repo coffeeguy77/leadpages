@@ -154,7 +154,9 @@ test('buildPrintDocument — product_sheet includes options and day headings', f
   assert.match(html, /ORD-100/);
   assert.match(html, /ORD-101/);
   assert.match(html, /Alice/);
-  assert.match(html, /0400111222/);
+  assert.doesNotMatch(html, /0400111222/, 'no phone number on the product sheet');
+  assert.match(html, /<th>Date<\/th>/);
+  assert.match(html, /class="chk"/);
   assert.match(html, /Buff basting/);
   assert.match(html, /Large/);
   assert.match(html, /day-head/);
