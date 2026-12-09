@@ -19,13 +19,14 @@ test('checkout mode: platform by default; shop sale skips weights in shop / eith
   assert.strictEqual(CO.weightsRequiredToClose(both, false), true);
 });
 
-test('day customer copies: checklist by time, one page per order, tick box by the time', () => {
+test('day customer copies: one customer per page, sorted by time, no shared list page', () => {
   const C = require('../lib/order/customer-copy');
   const o = (n, t, name) => ({ order: { order_number: n, pickup_date: '2026-12-24', pickup_window_start: t, pickup_window_end: t, customer_name: name }, items: [] });
   const html = C.buildCustomerCopyDay({ business: { business_name: 'GB' }, date: '2026-12-24', orders: [o('B2', '10:00', 'Bob'), o('A1', '09:00', 'Sue')] });
   assert.strictEqual((html.match(/class="cc-page"/g) || []).length, 2);
   assert.ok(html.indexOf('>A1<') < html.indexOf('>B2<'), '9am before 10am');
-  assert.strictEqual((html.match(/class="cc-tick"/g) || []).length, 4, '2 on the checklist + 1 per copy');
+  assert.strictEqual((html.match(/class="cc-tick"/g) || []).length, 2, '1 per copy, beside the time');
+  assert.ok(!/cc-list/.test(html), 'no checklist page listing several customers');
   const single = C.buildCustomerCopy({ order: { order_number: 'A1', pickup_date: '2026-12-24' }, items: [] });
   assert.ok(!/class="cc-tick"/.test(single), 'single copy unchanged');
 });
