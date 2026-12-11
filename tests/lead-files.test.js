@@ -103,9 +103,9 @@ test('form script, template hook, editor option, CRM links and cron are wired', 
   const tpl = JSON.parse(read('trade.template.json')).html;
   assert.match(tpl, /_lpFiles=await LPLeadFiles\.upload\(\)/);
   assert.match(tpl, /files: _lpFiles\|\|undefined,/);
-  assert.match(tpl, /<script src="\/assets\/lp-lead-files\.js\?v=1" defer><\/script>/);
+  assert.match(tpl, /<script src="\/assets\/lp-lead-files\.js\?v=2" defer><\/script>/);
   const manage = read('manage.html');
-  assert.match(manage, /quote:\{title:'File uploads'/);
+  assert.match(manage, /quote:\{title:'File uploads & enquiry paths'/);
   assert.match(manage, /\{t:'chk',k:'uploadsOn',label:'Let customers attach files',def:false\}/);
   assert.match(manage, /function lpLeadFilesHtml\(l\)/);
   assert.match(manage, /if\(act==='files'\)\{ lpLeadFilesOpen/);

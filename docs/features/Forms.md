@@ -835,3 +835,21 @@ shifted later answers onto the wrong label.
 
 Footer social links: `sections.footer.social = [{on, network, url}]`, `socialTitle` (marker `/*LPSOC*/`,
 `scripts/patch-footer-social.js`).
+
+## Enquiry paths — Residential / Commercial (Dec 2026)
+
+`scripts/patch-quote-paths.js` replaces the `/*LPQX*/` block (marker `/*LPQX-paths-v1*/`) in
+`trade.template.json`, `landing-shell-neutral-v1.template.json` and `marketplace/demos/demo-shared.js`.
+All keys are optional; a form without them renders exactly as before.
+
+- `sections.quote.paths = [{on, key, label, icon: 'home'|'building', uploadsLabel, uploadsHelp}]` — two or more
+  show a switch at the top of the form; `pathsLabel` titles it (default "Project type").
+- `extraFields[].path = '<key>'` — the field shows on that path only ('' = always). Hidden fields are never sent.
+- `extraFields[].type` adds `number` and `date` (sent as dd/mm/yyyy).
+- `fieldOrder = 'project-first'` — project questions first, name / phone / email last.
+- The chosen path is sent as the first answer ("Project type: Commercial"), so it appears in the lead email
+  and Captured leads like any other answer. The upload box (`assets/lp-lead-files.js`) takes the path's own
+  label and help text.
+- Editor: Quote form → **File uploads & enquiry paths** (Enquiry paths list, switch title, field order);
+  each extra field has "Only on enquiry path".
+Tests: `tests/quote-paths-architectural.test.js`.

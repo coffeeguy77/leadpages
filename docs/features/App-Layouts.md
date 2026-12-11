@@ -262,3 +262,17 @@ First used on Oppikofer Joinery (`kitchens-canberra`). Tests: `tests/app-layouts
 and a "Learn more" link; the whole card links where the service's button points (`services[].cta.linkAction`
 `page` / `url` / `scroll`). `photoCols` 2–4 (default 3), `photoHeadSplit`, `photoLinkLabel` / `photoLinkHref`.
 First used on Down Right Concreting (`downrightconcreting`). Assets bumped to `lp-layouts.css?v=31` / `lp-layouts.js?v=33`.
+
+## Architectural look, slogan band, photo tiles (Dec 2026)
+
+All opt-in (`assets/lp-layouts.js` / `.css`, v=51/54); sites that don't set them are unchanged.
+
+- `look = 'architectural'` → `html.lpl-look-arch`: charcoal, warm concrete grey and off-white around the brand
+  colour; faint concrete texture; drawing-grid lines on dark bands; hero, text-box and quote intro cut on a
+  diagonal with a brand-colour slash; square edges; heavy uppercase display headings. Every rule is scoped to
+  the class. Editor: Branding → Page width & sub-pages → **Site look**.
+- `sections.trustBar.mode = 'slogan'` + `slogan` → one line of text between two rules on `bg` / `fg`
+  (the template's default badges are not drawn). Editor: Trust Bar → Style → Slogan band.
+- `sections.featuredProjects.layout = 'tiles'` → a row of photo tiles with a label bar, each linking to
+  `projects[].link` (`columns`, `tilesShowText`). Used as a finishes guide. Editor: Project portfolio → Style.
+First used by Down Right Concreting V2 (`scripts/sites/downrightconcreting-v2-home.py`).

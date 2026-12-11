@@ -8,7 +8,8 @@
  * and sends the result as `files`. If an upload fails the enquiry is still sent (the
  * template adds a note to the lead), so a file problem never loses a lead.
  *
- * Config (all optional): uploadsOn, uploadsLabel, uploadsHelp, uploadsMax (1–5, default 3).
+ * Config (all optional): uploadsOn, uploadsLabel, uploadsHelp, uploadsMax (1–5, default 3);
+ * sections.quote.paths[].uploadsLabel / uploadsHelp word the box per enquiry path.
  */
 (function () {
   'use strict';
@@ -92,6 +93,15 @@
     paintList();
   }
 
+  /** The quote form's chosen enquiry path ({ key, label, uploadsLabel, uploadsHelp }) or null. */
+  function activePath(q) {
+    var ps = Array.isArray(q && q.paths) ? q.paths : [];
+    if (ps.length < 2) return null;
+    var key = typeof window._lpQxActive === 'function' ? window._lpQxActive(q) : '';
+    for (var i = 0; i < ps.length; i++) if (ps[i] && String(ps[i].key) === key) return ps[i];
+    return null;
+  }
+
   function render(C) {
     var form = document.getElementById('quoteForm'); if (!form) return;
     var q = Q(C);
@@ -99,8 +109,10 @@
     if (q.uploadsOn !== true) { if (old) old.parentNode.removeChild(old); state.files = []; return; }
     state.max = maxOf(q);
     if (state.files.length > state.max) state.files.length = state.max;
-    var label = txt(q.uploadsLabel) || 'Upload plans or photos';
-    var help = txt(q.uploadsHelp) || ('Photos or PDFs — up to ' + state.max + ' file' + (state.max === 1 ? '' : 's') + ', 10 MB each. Optional.');
+    // Enquiry paths (sections.quote.paths): the chosen path can word the box its own way.
+    var pth = activePath(q);
+    var label = txt(pth && pth.uploadsLabel) || txt(q.uploadsLabel) || 'Upload plans or photos';
+    var help = txt(pth && pth.uploadsHelp) || txt(q.uploadsHelp) || ('Photos or PDFs — up to ' + state.max + ' file' + (state.max === 1 ? '' : 's') + ', 10 MB each. Optional.');
     if (!old) {
       var host = document.getElementById('quoteExtraFields');
       var html = '<div class="ff lpf" data-lpf><label for="lpf-input"></label><p class="lpf-help"></p>' +
@@ -189,6 +201,7 @@
     }
   }
   function init() { bind(); try { render(); } catch (e) {} }
+  document.addEventListener('lpq:path', function () { try { render(); } catch (e) {} });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.addEventListener('load', function () { bind(); try { render(); } catch (e) {} });
 })();

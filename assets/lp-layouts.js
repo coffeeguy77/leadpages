@@ -29,6 +29,11 @@
  *     (+ storyImage, storyLinkLabel, storyLinkHref, storyTone soft|tint|dark, storySide 'left')
  *   sections.serviceProcess.layout = 'journey'           heading + link left, icon steps with arrows right
  *     (+ journeyTone soft|tint|dark; link = calloutLinkLabel / calloutLinkHref)
+ *   look = 'architectural'                               site-wide architectural / industrial look: concrete
+ *                                                        texture, drawing grid, orange diagonals, square edges
+ *   sections.trustBar.mode = 'slogan' (+ slogan)         one line of text between two rules (a slogan band)
+ *   sections.featuredProjects.layout = 'tiles'           row of photo tiles with a label bar (+ columns,
+ *                                                        projects[].link, tilesShowText) — e.g. a finishes guide
  *   sections.featuredProjects.layout = 'cards'           photo cards: title + arrow, short text
  *     (+ projects[].link makes the whole card a link)
  *   sections.services.mode = 'tick'                    image + title + tick cards
@@ -462,6 +467,10 @@
     node.classList.toggle('fp-shop', shop);
     clear(node, 'fps');
     if (shop) { projectsShop(node, FP); }
+    var tiles = FP.layout === 'tiles';
+    node.classList.toggle('fp-tiles', tiles);
+    clear(node, 'fpt');
+    if (tiles) { projectsTiles(node, FP); }
     var on = FP.layout === 'cards';
     node.classList.toggle('fp-feature', on);
     clear(node, 'fpf');
@@ -474,6 +483,25 @@
       var link = txt(list[i] && list[i].link);
       if (link) cards[i].insertAdjacentHTML('beforeend', '<a class="fpf-link" data-lpl="fpf" ' + linkAttrs(hrefOf(link)) + ' aria-label="' + esc((list[i] && list[i].title) || 'Open') + '"></a>');
     }
+  }
+
+  /* ---------- Project portfolio: "Photo tiles" — a row of photos, each with a label bar
+     (e.g. a finishes guide). Each tile links to projects[].link when set. ---------- */
+  function projectsTiles(node, FP) {
+    var grid = node.querySelector('.fp-grid'); if (!grid) return;
+    var list = liveIdx(FP.projects).filter(function (x) { return txt(x.it.title) || txt(x.it.image); });
+    if (!list.length) return;
+    var n = Math.max(2, Math.min(6, parseInt(FP.columns, 10) || list.length));
+    var html = '<div class="fpt" data-lpl="fpt" style="--fpt-n:' + Math.min(n, list.length) + '">' + list.map(function (x) {
+      var p = x.it, img = bgUrl(p.image), href = txt(p.link) ? hrefOf(p.link) : '';
+      var tag = href ? 'a' : 'div';
+      return '<' + tag + ' class="fpt-card"' + (href ? ' ' + linkAttrs(href) : '') + ' data-lpe="list:featuredProjects:' + x.i + ':title">' +
+        '<span class="fpt-img">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(p.title || '') + '" loading="lazy" style="object-position:' + esc(p.imagePos || 'center') + '">' : '') + '</span>' +
+        '<span class="fpt-label"><span>' + esc(p.title || '') + '</span>' + (href ? ARROW : '') + '</span>' +
+        (txt(p.description) && FP.tilesShowText === true ? '<span class="fpt-text">' + esc(p.description) + '</span>' : '') +
+        '</' + tag + '>';
+    }).join('') + '</div>';
+    grid.insertAdjacentHTML('beforebegin', html);
   }
 
   /* ---------- Project portfolio: "Product cards" — photo, title, outline button ---------- */
@@ -1779,6 +1807,16 @@
   function trustBar(C) {
     var node = sec('trustBar'); if (!node) return;
     var TB = (C.sections && C.sections.trustBar) || {};
+    // Slogan band: one line of text (e.g. the business's slogan) between two rules.
+    var slogan = TB.mode === 'slogan' && txt(TB.slogan);
+    node.classList.toggle('tb-slogan', !!slogan);
+    clear(node, 'tbsl');
+    var _hx = function (v) { v = txt(v); return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? v : ''; };
+    if (slogan && _hx(TB.bg)) node.style.setProperty('--tb-bg', _hx(TB.bg)); else node.style.removeProperty('--tb-bg');
+    if (slogan && _hx(TB.fg)) node.style.setProperty('--tb-fg', _hx(TB.fg)); else node.style.removeProperty('--tb-fg');
+    if (slogan) {
+      node.insertAdjacentHTML('afterbegin', '<div class="wrap tbsl" data-lpl="tbsl"><span class="tbsl-rule" aria-hidden="true"></span><p class="tbsl-text">' + esc(slogan) + '</p><span class="tbsl-rule" aria-hidden="true"></span></div>');
+    }
     var on = TB.mode === 'stacked';
     node.classList.toggle('tb-stacked', on);
     node.classList.toggle('tbs-nodiv', on && TB.stackDividers === false);
@@ -2869,6 +2907,7 @@
     if (sv) sv.classList.toggle('svp-overlay', (S.services || {}).photoCard === 'overlay');
     var de = document.documentElement;
     de.classList.toggle('lpl-head-italic', C && C.headingItalic === true);     // italic headings site-wide
+    de.classList.toggle('lpl-look-arch', C && C.look === 'architectural');     // architectural / industrial site look
     de.classList.toggle('lpl-eyebrow-lines', C && C.eyebrowLines === true);    // centred eyebrows get a line each side
     Object.keys(S).forEach(function (k) {                                       // per-section heading alignment
       var n = sec(k); if (n) n.classList.toggle('lpl-head-center', (S[k] || {}).headAlign === 'center');
