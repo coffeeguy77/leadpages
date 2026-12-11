@@ -79,7 +79,7 @@ test('editor exposes paths, path per field, date and number types, field order',
 test('lp-layouts: architectural look, slogan band and photo tiles are opt-in', () => {
   const js = fs.readFileSync(path.join(ROOT, 'assets/lp-layouts.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'assets/lp-layouts.css'), 'utf8');
-  assert.ok(js.includes("de.classList.toggle('lpl-look-arch', C && C.look === 'architectural')"));
+  assert.ok(js.includes("de.classList.toggle('lpl-look-arch', C && C.look === 'architectural'"));
   assert.ok(js.includes("var slogan = TB.mode === 'slogan' && txt(TB.slogan);"));
   assert.ok(js.includes("var tiles = FP.layout === 'tiles';"));
   // every look rule is scoped to the look class

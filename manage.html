@@ -7446,6 +7446,68 @@ function heroCtaCard(c){
    *  can override it in its Layout options (sections.<app>.btnShape). Applied by assets/lp-layouts.js. */
   /** Branding → Page width & sub-pages: content width (config.siteWidth) and the landing-page
    *  look (config.pageStyle 'banner' + pageEyebrow). Applied by assets/lp-layouts.js. */
+  /** Branding → Homepage layout = Showcase (config.homeLayout, drawn by assets/lp-showcase.js).
+   *  Most of the page comes from the usual apps (hero slide, services, text box, featured projects,
+   *  gallery, why, quote, reviews, footer); these are the showcase's own words and photos
+   *  (config.sections.showcase). */
+  var LP_SC_FIELDS=[
+    ['topText','Top bar text (beside the pin)','e.g. Canberra \u2022 Queanbeyan \u2022 Surrounding regions'],
+    ['heroEyebrow','Hero: small line above the headline (the page heading for Google)','e.g. Canberra\u2019s concreting specialists'],
+    ['heroImage','Hero photo (address \u2014 empty = first hero slide photo)','https://\u2026'],
+    ['heroImagePos','Hero photo focus','e.g. center 30%'],
+    ['svcEyebrow','Services: small line','e.g. What we do'],
+    ['svcHeading','Services: heading','e.g. Concrete solutions.'],
+    ['svcHeadingItalic','Services: heading, italic part','e.g. From the ground up.'],
+    ['finBtnLabel','Finishes: button text (Featured Projects heading row)','e.g. Explore finishes'],
+    ['finBtnHref','Finishes: button link','e.g. /services'],
+    ['projEyebrow','Projects: small line','e.g. Our projects'],
+    ['projHeading','Projects: heading','e.g. Real projects.'],
+    ['projHighlight','Projects: heading, second line (brand colour)','e.g. Real results.'],
+    ['projText','Projects: text',''],
+    ['projBtnLabel','Projects: button text','e.g. View full gallery'],
+    ['projBtnHref','Projects: button link','e.g. /gallery'],
+    ['projImages','Projects: carousel photos (one address per line \u2014 empty = gallery photos marked featured)','','area'],
+    ['whyHeading','Why row: heading (empty = the Why app heading)',''],
+    ['quoteImage','Quote: faint photo in the coloured panel (address)','https://\u2026'],
+    ['reviewIndex','Testimonial: which review (1 = first)','1','num'],
+    ['reviewStars','Testimonial: show 5 stars (only for a real 5-star review)','','chk'],
+    ['testiImage','Testimonial: photo behind it (address)','https://\u2026'],
+    ['areaText','Footer: area line under the phone number','e.g. Canberra & Surrounding Regions'],
+    ['namePh','Quote form: name placeholder','e.g. Full name'],
+    ['phonePh','Quote form: phone placeholder','e.g. Mobile number'],
+    ['nameLabel','Quote form: name label','e.g. Your Name'],
+    ['accent','Accent colour (empty = brand colour)','#E96D20']
+  ];
+  function lpScEsc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+  function lpShowcaseFields(){
+    return '<div id="lp-sc-fields" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);"><p class="lede" style="margin:0 0 10px;"><b>Showcase homepage words & photos.</b> Everything else comes from your apps: hero slide 1, Services (4 cards), Text box (feature band), Featured projects (finishes tiles), Why, Quote form, Reviews and Footer.</p><div style="display:flex;flex-wrap:wrap;gap:12px;">'
+      +LP_SC_FIELDS.map(function(f){
+        var id='lp-sc-'+f[0];
+        if(f[3]==='chk') return '<label class="f" style="margin:0;flex:1 1 100%;display:flex;gap:8px;align-items:center;"><input type="checkbox" id="'+id+'"> '+lpScEsc(f[1])+'</label>';
+        if(f[3]==='area') return '<div class="f" style="margin:0;flex:1 1 100%;"><label for="'+id+'">'+lpScEsc(f[1])+'</label><textarea class="tin" id="'+id+'" rows="4" style="width:100%;"></textarea></div>';
+        return '<div class="f" style="margin:0;flex:1 1 calc(50% - 6px);min-width:190px;"><label for="'+id+'">'+lpScEsc(f[1])+'</label><input class="tin" id="'+id+'" type="'+(f[3]==='num'?'number':'text')+'"'+(f[3]==='num'?' min="1"':'')+' placeholder="'+lpScEsc(f[2])+'" style="width:100%;"></div>';
+      }).join('')+'</div></div>';
+  }
+  function lpBindShowcaseFields(c){
+    function X(){ c.sections=c.sections||{}; c.sections.showcase=c.sections.showcase||{}; return c.sections.showcase; }
+    var cur=(c.sections&&c.sections.showcase)||{};
+    LP_SC_FIELDS.forEach(function(f){
+      var el=$('lp-sc-'+f[0]); if(!el) return;
+      var k=f[0], v=cur[k];
+      if(f[3]==='chk') el.checked=v===true;
+      else if(f[3]==='area') el.value=Array.isArray(v)?v.map(function(x){ return typeof x==='string'?x:(x&&x.src)||''; }).filter(Boolean).join('\n'):'';
+      else if(f[3]==='num') el.value=v==null?'':String((parseInt(v,10)||0)+1);
+      else el.value=v==null?'':String(v);
+      el.addEventListener(f[3]==='chk'?'change':'input',function(){
+        var o=X();
+        if(f[3]==='chk'){ if(el.checked) o[k]=true; else delete o[k]; }
+        else if(f[3]==='area'){ var l=el.value.split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean); if(l.length) o[k]=l; else delete o[k]; }
+        else if(f[3]==='num'){ var n=parseInt(el.value,10); if(n>0) o[k]=n-1; else delete o[k]; }
+        else { if(el.value.trim()) o[k]=el.value; else delete o[k]; }
+        persist(); previewApply();
+      });
+    });
+  }
   function lpMountSiteLayoutCard(body,c){
     if(!body||document.getElementById('lp-sl-card')) return;
     var W=[['','Full (default, 1440px)'],['1320','1320px'],['1200','1200px'],['1100','1100px'],['1000','1000px']];
@@ -7455,10 +7517,15 @@ function heroCtaCard(c){
       +'<div class="f" style="margin:0;flex:1 1 calc(50% - 6px);min-width:190px;"><label>Landing pages</label><select id="lp-sl-ps" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--input-bg,#fff);color:inherit;"><option value="">Plain (default)</option><option value="banner"'+(c.pageStyle==='banner'?' selected':'')+'>Header band + white page</option></select></div>'
       +'<div class="f" style="margin:0;flex:1 1 100%;"><label>Small line above landing page titles (header band)</label><input type="text" class="tin" id="lp-sl-eb" placeholder="e.g. your business name (empty = none)"></div>'
       +'<div class="f" style="margin:0;flex:1 1 100%;"><label>Site look</label><select id="lp-sl-look" class="tin" style="width:100%;"><option value="">Standard</option><option value="architectural">Architectural \u2014 concrete texture, drawing grid, brand-colour diagonals, square edges</option></select></div>'
-      +'</div></div>';
+      +'<div class="f" style="margin:0;flex:1 1 100%;"><label>Homepage layout</label><select id="lp-sl-home" class="tin" style="width:100%;"><option value="">Standard \u2014 the apps below, in your order</option><option value="showcase">Showcase \u2014 one designed homepage (top bar, photo hero, service cards, feature band, finishes, project carousel, why row, quote form, testimonial)</option></select></div>'
+      +'</div>'+lpShowcaseFields()+'</div>';
     var first=body.querySelector('.card'); if(first) first.insertAdjacentHTML('afterend',h); else body.insertAdjacentHTML('afterbegin',h);
     var w=$('lp-sl-w'), ps=$('lp-sl-ps'), eb=$('lp-sl-eb');
     if(eb) eb.value=c.pageEyebrow||'';
+    var hl=$('lp-sl-home'), shw=$('lp-sc-fields');
+    if(hl){ hl.value=c.homeLayout||''; if(shw) shw.style.display=hl.value==='showcase'?'':'none';
+      hl.addEventListener('change',function(){ if(hl.value) c.homeLayout=hl.value; else delete c.homeLayout; if(shw) shw.style.display=hl.value==='showcase'?'':'none'; persist(); previewApply(); }); }
+    lpBindShowcaseFields(c);
     var lk=$('lp-sl-look'); if(lk){ lk.value=c.look||''; lk.addEventListener('change',function(){ if(lk.value) c.look=lk.value; else delete c.look; persist(); previewApply(); }); }
     if(w) w.addEventListener('change',function(){ if(w.value) c.siteWidth=+w.value; else delete c.siteWidth; persist(); previewApply(); });
     if(ps) ps.addEventListener('change',function(){ if(ps.value) c.pageStyle=ps.value; else delete c.pageStyle; persist(); previewApply(); });

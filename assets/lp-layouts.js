@@ -29,6 +29,7 @@
  *     (+ storyImage, storyLinkLabel, storyLinkHref, storyTone soft|tint|dark, storySide 'left')
  *   sections.serviceProcess.layout = 'journey'           heading + link left, icon steps with arrows right
  *     (+ journeyTone soft|tint|dark; link = calloutLinkLabel / calloutLinkHref)
+ *   homeLayout = 'showcase'                             whole-page homepage design (assets/lp-showcase.js + .css)
  *   look = 'architectural'                               site-wide architectural / industrial look: concrete
  *                                                        texture, drawing grid, orange diagonals, square edges
  *   sections.trustBar.mode = 'slogan' (+ slogan)         one line of text between two rules (a slogan band)
@@ -2907,7 +2908,7 @@
     if (sv) sv.classList.toggle('svp-overlay', (S.services || {}).photoCard === 'overlay');
     var de = document.documentElement;
     de.classList.toggle('lpl-head-italic', C && C.headingItalic === true);     // italic headings site-wide
-    de.classList.toggle('lpl-look-arch', C && C.look === 'architectural');     // architectural / industrial site look
+    de.classList.toggle('lpl-look-arch', C && C.look === 'architectural' && !showcaseWanted(C));   // (the Showcase homepage has its own look)     // architectural / industrial site look
     de.classList.toggle('lpl-eyebrow-lines', C && C.eyebrowLines === true);    // centred eyebrows get a line each side
     Object.keys(S).forEach(function (k) {                                       // per-section heading alignment
       var n = sec(k); if (n) n.classList.toggle('lpl-head-center', (S[k] || {}).headAlign === 'center');
@@ -3088,7 +3089,46 @@
     });
   }
 
-  var STEPS = [heroSlider, heroBanners, headerCta, minimalFooter, logoTint, buttonShapes, orderLayout, featuredProjects, services, activityCounter, textBox, reviews, aboutUs, specialOffer, serviceProcess, faq, trustBar, mapHours, ctaBanner, storyTimeline, storyRows, bookingWeek, heroBooking, bookingHire, fontSet, mobileBarSpace, heroSplit, appWidths, headingBreaks, strokeIcons, siteWidth, headerItems, navActive, subPageNav, heroPortrait, featureBand, footerContact, footerDecor, pageBanner, pageBlocks, headerStack, textScale, logoThemed, darkSections, footerTextCols, editorialLooks, subPageAnchors, cardLooks, logoHome];
+  /* ---------- Showcase homepage (config.homeLayout = 'showcase', Dec 2026) ----------
+   *  A whole-page homepage design drawn by /assets/lp-showcase.js from the site's own settings.
+   *  Loaded only when a site turns it on (homepage only); every other site is untouched. */
+  var SHOWCASE_V = '1';
+  function showcaseWanted(C) {
+    if (!C || C.homeLayout !== 'showcase') return false;
+    if (C.pageSlug || (C.pageType && C.pageType !== 'main')) return false;
+    try { if (new URLSearchParams(location.search).get('page')) return false; } catch (_e) {}
+    return true;
+  }
+  function showcase(C) {
+    var want = showcaseWanted(C);
+    if (!want) { if (window.LPShowcase) window.LPShowcase.render(C); document.documentElement.classList.remove('lps-pending'); return; }
+    if (window.LPShowcase) { window.LPShowcase.render(C); return; }
+    if (window.__lpsLoading) return;
+    window.__lpsLoading = true;
+    var head = document.head;
+    if (!document.getElementById('lp-showcase-fonts')) {
+      var f = document.createElement('link'); f.id = 'lp-showcase-fonts'; f.rel = 'stylesheet';
+      f.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500;1,700;1,800&family=Montserrat:ital,wght@1,900&display=swap';
+      head.appendChild(f);
+    }
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/lp-showcase.css?v=' + SHOWCASE_V; head.appendChild(l);
+    var sc = document.createElement('script'); sc.src = '/assets/lp-showcase.js?v=' + SHOWCASE_V;
+    sc.onload = function () { var c = cfgOf(); if (window.LPShowcase && c) window.LPShowcase.render(c); };
+    sc.onerror = function () { document.documentElement.classList.remove('lps-pending'); };
+    document.body.appendChild(sc);
+  }
+  // Hide the template's own homepage until the showcase has drawn (no flash of the old layout).
+  try {
+    var _lpsC = (typeof SITE_CONFIG !== 'undefined') ? SITE_CONFIG : null;
+    if (showcaseWanted(_lpsC)) {
+      document.documentElement.classList.add('lps-pending');
+      var _lpsSt = document.createElement('style'); _lpsSt.textContent = 'html.lps-pending body{opacity:0}';
+      document.head.appendChild(_lpsSt);
+      setTimeout(function () { document.documentElement.classList.remove('lps-pending'); }, 3500);
+    }
+  } catch (_lpsE) {}
+
+  var STEPS = [heroSlider, heroBanners, headerCta, minimalFooter, logoTint, buttonShapes, orderLayout, featuredProjects, services, activityCounter, textBox, reviews, aboutUs, specialOffer, serviceProcess, faq, trustBar, mapHours, ctaBanner, storyTimeline, storyRows, bookingWeek, heroBooking, bookingHire, fontSet, mobileBarSpace, heroSplit, appWidths, headingBreaks, strokeIcons, siteWidth, headerItems, navActive, subPageNav, heroPortrait, featureBand, footerContact, footerDecor, pageBanner, pageBlocks, headerStack, textScale, logoThemed, darkSections, footerTextCols, editorialLooks, subPageAnchors, cardLooks, logoHome, showcase];
 
   function run(cfg) {
     // On a landing page the template builds the page's own config (homepage + the page's
