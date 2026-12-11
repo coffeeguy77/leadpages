@@ -265,7 +265,7 @@ First used on Down Right Concreting (`downrightconcreting`). Assets bumped to `l
 
 ## Architectural look, slogan band, photo tiles (Dec 2026)
 
-All opt-in (`assets/lp-layouts.js` / `.css`, v=51/54); sites that don't set them are unchanged.
+All opt-in (`assets/lp-layouts.js` / `.css`, v=54/52); sites that don't set them are unchanged.
 
 - `look = 'architectural'` → `html.lpl-look-arch`: charcoal, warm concrete grey and off-white around the brand
   colour; faint concrete texture; drawing-grid lines on dark bands; hero, text-box and quote intro cut on a

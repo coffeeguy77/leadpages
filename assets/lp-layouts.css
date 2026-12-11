@@ -2204,7 +2204,8 @@ html.lpl-look-arch section[data-sec="area"] .call-card,html.lpl-look-arch sectio
   html.lpl-look-arch section[data-sec="quote"] #quoteExtraFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
   html.lpl-look-arch section[data-sec="quote"] #quoteExtraFields > [data-qx-type="textarea"],html.lpl-look-arch section[data-sec="quote"] #quoteExtraFields > fieldset{grid-column:1/-1}
 }
-@media (max-width:1024px){html.lpl-look-arch header.site .wrap.bar{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+/* logo off the screen edge on tablets and phones (the bar itself keeps the template's own spacing) */
+@media (max-width:1024px){html.lpl-look-arch header.site a.brand{margin-left:max(16px,env(safe-area-inset-left))}}
 @media (max-width:1100px){
   html.lpl-look-arch section[data-sec="why"].why-row .wrap{display:block!important}
   html.lpl-look-arch section[data-sec="why"].why-row h2{margin-bottom:24px!important}
