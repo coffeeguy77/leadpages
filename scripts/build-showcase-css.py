@@ -42,7 +42,7 @@ html.lps-on main#top{display:block!important;padding:0!important;margin:0!import
 
 /* eyebrows */
 .lps-eb{display:flex;align-items:center;color:var(--lps-o);font-weight:800;text-transform:uppercase;letter-spacing:0;line-height:1}
-.lps-eb-line::after{content:"";display:block;height:1.5px;background:linear-gradient(90deg,var(--lps-o) 60%,rgba(233,109,32,.15))}
+.lps-eb-line::after{content:"";display:block;height:1.5px;background:linear-gradient(90deg,var(--lps-o) 60%,color-mix(in srgb,var(--lps-o) 15%,transparent))}
 .lps-eb-under{display:inline-block;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.28em}
 .lps-hl{color:var(--lps-o)}
 
@@ -125,7 +125,7 @@ html.lps-on main#top{display:block!important;padding:0!important;margin:0!import
 .lps-tile:hover img{transform:scale(1.05)}
 .lps-tile-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;background:rgba(30,28,27,.92);color:#fff}
 .lps-tile-flag{position:absolute;left:0;top:0;bottom:0;background:var(--lps-o)}
-.lps-tile-flag::before{content:"";position:absolute;left:0;bottom:100%;background:linear-gradient(0deg,rgba(233,109,32,.85),rgba(233,109,32,0));opacity:.9}
+.lps-tile-flag::before{content:"";position:absolute;left:0;bottom:100%;background:linear-gradient(0deg,color-mix(in srgb,var(--lps-o) 85%,transparent),color-mix(in srgb,var(--lps-o) 0%,transparent));opacity:.9}
 .lps-tile-t{font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* projects */
@@ -160,7 +160,7 @@ html.lps-on main#top{display:block!important;padding:0!important;margin:0!import
 /* quote (the template's own form, re-arranged) */
 html.lps-on .lps-quote{background:#f8f8f7;padding:0!important;margin:0!important;color:var(--lps-ink);font-family:var(--lps-f)}
 .lps-quote::before,.lps-quote::after{display:none!important}
-.lps-quote-bg{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(100deg,#bf4802 0%,#d75a0b 45%,var(--lps-o) 100%)}
+.lps-quote-bg{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(100deg,color-mix(in srgb,var(--lps-o) 80%,#000) 0%,color-mix(in srgb,var(--lps-o) 90%,#000) 45%,var(--lps-o) 100%)}
 .lps-quote-bg::after{content:"";position:absolute;inset:0;background:var(--lps-qimg) center/cover no-repeat;mix-blend-mode:multiply;opacity:.28;filter:grayscale(1) contrast(1.1)}
 html.lps-on .lps-quote .wrap.quote-grid{position:relative;z-index:1;display:grid;margin:0 auto;max-width:none;padding:0;gap:0;align-items:start}
 html.lps-on .lps-quote .quote-grid>div:first-child{color:#fff}
@@ -189,7 +189,7 @@ html.lps-on .lps-quote #quoteForm input:not([type=radio]):not([type=checkbox]):n
 html.lps-on .lps-quote #quoteForm select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat}
 html.lps-on .lps-quote #quoteForm select:invalid,html.lps-on .lps-quote #quoteForm select option[value=""]{color:#3a3a3a}
 html.lps-on .lps-quote #quoteForm input::placeholder{color:#8a8a8a;opacity:1}
-html.lps-on .lps-quote #quoteForm input:focus,html.lps-on .lps-quote #quoteForm select:focus{border-color:var(--lps-o);box-shadow:0 0 0 2px rgba(233,109,32,.2)}
+html.lps-on .lps-quote #quoteForm input:focus,html.lps-on .lps-quote #quoteForm select:focus{border-color:var(--lps-o);box-shadow:0 0 0 2px color-mix(in srgb,var(--lps-o) 20%,transparent)}
 html.lps-on .lps-quote .lps-qside{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column}
 html.lps-on .lps-quote .lps-qside>button{display:flex;align-items:center;justify-content:center;width:100%;margin:0!important;background:var(--lps-o)!important;color:#fff!important;font-family:var(--lps-f);font-weight:800;text-transform:uppercase;letter-spacing:0;border:0;box-shadow:none}
 html.lps-on .lps-quote .lps-qside>button:hover{filter:brightness(1.08)}
@@ -201,7 +201,7 @@ html.lps-on .lps-quote .lpf .lpf-help{color:#555;font-weight:500}
 html.lps-on .lps-quote .lpf .lpf-add{position:absolute!important;inset:0;opacity:0;border:0!important;padding:0!important;cursor:pointer}
 html.lps-on .lps-quote .lpf .lpf-list{position:relative;z-index:1;width:100%;margin:4px 0 0;text-align:left}
 html.lps-on .lps-quote .lpf .lpf-msg{position:relative;z-index:1}
-html.lps-on .lps-quote .lpf.lps-drag{border-color:var(--lps-o);background:#fff7f1}
+html.lps-on .lps-quote .lpf.lps-drag{border-color:var(--lps-o);background:color-mix(in srgb,var(--lps-o) 7%,#fff)}
 html.lps-on .lps-quote .q-success{position:relative;z-index:1}
 
 /* testimonial */
