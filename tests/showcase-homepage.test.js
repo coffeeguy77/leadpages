@@ -26,6 +26,11 @@ test('showcase only switches on for the homepage of a site that chose it', () =>
   assert.equal(on({}), false);
   assert.equal(on({ homeLayout: 'showcase', pageType: 'main' }), true);
   assert.equal(on({ homeLayout: 'showcase', pageType: 'landing_page', pageSlug: 'about' }), false);
+  const pages = [{ slug: 'residential', showcase: { layout: 'service' } }, { slug: 'gallery', showcase: { layout: 'projects' } }, { slug: 'about' }];
+  assert.equal(on({ homeLayout: 'showcase', pageType: 'landing_page', pageSlug: 'residential', pages }), true);
+  assert.equal(on({ homeLayout: 'showcase', pageType: 'landing_page', pageSlug: 'gallery', pages }), true);
+  assert.equal(on({ homeLayout: 'showcase', pageType: 'landing_page', pageSlug: 'about', pages }), false);
+  assert.equal(on({ pageType: 'landing_page', pageSlug: 'residential', pages }), false, 'needs the Showcase homepage');
   assert.equal(on({ homeLayout: 'standard' }), false);
 });
 
@@ -62,4 +67,17 @@ test('editor: Homepage layout select and showcase fields', () => {
   assert.match(h, /<option value="showcase">Showcase/);
   assert.match(h, /function lpBindShowcaseFields\(c\)/);
   for (const k of ['topText', 'heroEyebrow', 'projImages', 'reviewStars', 'areaText']) assert.ok(h.includes("['" + k + "'"), k);
+});
+
+test('editor: page Showcase layout (service / projects) with its fields', () => {
+  const h = read('manage.html');
+  assert.match(h, /id="lp-sc-page"/);
+  assert.match(h, /function lpScPageUi\(\)/);
+  assert.match(h, /<option value="service">Showcase — service page/);
+  assert.match(h, /<option value="projects">Showcase — projects page/);
+});
+
+test('lp-layouts loads the showcase for opted-in inner pages', () => {
+  const js = read('assets/lp-layouts.js');
+  assert.match(js, /L === 'service' \|\| L === 'projects'/);
 });

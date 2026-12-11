@@ -1222,6 +1222,8 @@ body.lp-landing-on #lp-partneradmin-top,body.lp-landing-on #lp-signout-top{displ
         <div class="f"><label>Placement</label><select id="lp-img-mode" class="apsel"><option value="wrap-right" selected>Wrap — image right, text flows left</option><option value="wrap-left">Wrap — image left, text flows right</option><option value="center">Centered — above text</option><option value="left">Left — above text</option><option value="right">Right — above text</option></select></div>
         <div class="f"><label>Padding around image (px)</label><input type="number" id="lp-img-pad" class="tin" min="0" max="96" step="2" placeholder="16"></div>
       </div>
+      <div class="apgroup-h">Showcase layout</div>
+      <div id="lp-sc-page"></div>
 
       </div>
       <div class="apgroup-h">Site menu</div>
@@ -4185,6 +4187,61 @@ body.lp-landing-on #lp-partneradmin-top,body.lp-landing-on #lp-signout-top{displ
   }
   function lpImgPrev(){ var el=document.getElementById('lp-img-prev'); if(!el) return; var u=(lpCur&&lpCur.img)||''; el.innerHTML=u?('<img src="'+esc(u)+'" alt="" style="max-height:120px;max-width:100%;border-radius:8px;margin-top:8px;display:block">'):''; }
   function lpPush(v){ lpHist=lpHist.slice(0,lpHi+1); lpHist.push(v); if(lpHist.length>50)lpHist.shift(); lpHi=lpHist.length-1; }
+
+  /* Page → Showcase layout (page.showcase, drawn by assets/lp-showcase.js when the site's
+     Homepage layout is Showcase). Service page: hero, service cards, finishes strip, why row,
+     project carousel, this page's text, one-row quote form. Projects page: hero, filter tabs,
+     project cards from this page's gallery photos (projTitle/projDesc/projType/projFinish on each
+     photo), call to action. */
+  var LP_SC_PAGE_FIELDS={
+    service:[['crumb','Breadcrumb name','e.g. Residential Concreting'],['eyebrow','Hero: small line','e.g. Residential concreting'],['heading','Hero: headline','e.g. Quality concrete'],['highlight','Hero: headline, second line (brand colour)','e.g. for your home.'],['sub','Hero: text','','area'],['image','Hero photo (address)','https://…'],['imagePos','Hero photo focus','e.g. center 60%'],['btn1Label','Hero: quote button','e.g. Get a free quote'],['btn2Label','Hero: second button','e.g. View residential projects'],['btn2Href','Hero: second button link','e.g. /gallery'],
+      ['cardsEyebrow','Cards: small line','e.g. Our residential services'],['cardsHeading','Cards: heading',''],['cardsText','Cards: text','','area'],['cards','Cards — one per line: Title | Text | icon | photo address | link (use / in a title for a line break; leave the photo out to show the icon on concrete)','','cards'],
+      ['finEyebrow','Finishes: small line',''],['finHeading','Finishes: heading (use / for a line break)',''],['finText','Finishes: text','','area'],['finBtnLabel','Finishes: button',''],['finBtnHref','Finishes: button link','e.g. /services'],
+      ['why','Why row — one per line: icon | Title (use / for a line break; empty = the site’s Why app)','','why'],
+      ['projEyebrow','Projects: small line',''],['projHeading','Projects: heading',''],['projHighlight','Projects: heading, second line',''],['projText','Projects: text','','area'],['projBtnLabel','Projects: button',''],['projBtnHref','Projects: button link','e.g. /gallery'],['projImages','Projects: photos (one address per line — empty = this page’s gallery)','','list'],
+      ['quoteHeading','Quote form heading (use / for a line break)','e.g. Get a free quote / for your residential project.'],['path','Quote form: enquiry path to choose','e.g. residential']],
+    projects:[['eyebrow','Hero: small line','e.g. Our projects'],['heading','Hero: headline (the page heading)','e.g. Real projects.'],['highlight','Hero: second line (brand colour)','e.g. Real results.'],['sub','Hero: text','','area'],['image','Hero photo (address)','https://…'],['imagePos','Hero photo focus','e.g. center 60%'],['moreLabel','Load more button','e.g. Load more projects'],
+      ['ctaHeading','Call to action: heading','e.g. Have a project in mind?'],['ctaText','Call to action: text','','area'],['ctaBtnLabel','Call to action: button','e.g. Request a quote'],['ctaBtnHref','Call to action: button link','e.g. /book-a-quote'],['ctaImage','Call to action: photo (address)','https://…']]
+  };
+  function lpScEsc2(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+  function lpScToText(kind,v){
+    if(kind==='cards') return (Array.isArray(v)?v:[]).map(function(c){ return [String(c.title||'').replace(/\n/g,' / '),c.text||'',c.icon||'',c.image||'',c.link||''].join(' | ').replace(/( \| )+$/,''); }).join('\n');
+    if(kind==='why') return (Array.isArray(v)?v:[]).map(function(w){ return (w.icon||'')+' | '+String(w.title||'').replace(/\n/g,' / '); }).join('\n');
+    if(kind==='list') return (Array.isArray(v)?v:[]).map(function(x){ return typeof x==='string'?x:(x&&x.src)||''; }).filter(Boolean).join('\n');
+    return v==null?'':String(v).replace(/\n/g,' / ');
+  }
+  function lpScFromText(kind,t){
+    var lines=String(t||'').split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    if(kind==='cards') return lines.map(function(l){ var a=l.split('|').map(function(x){ return x.trim(); }); var c={title:(a[0]||'').replace(/\s*\/\s*/g,'\n'),text:a[1]||'',icon:a[2]||'',link:a[4]||'#quote'}; if(a[3]) c.image=a[3]; return c; }).filter(function(c){ return c.title; });
+    if(kind==='why') return lines.map(function(l){ var a=l.split('|').map(function(x){ return x.trim(); }); return a.length>1?{icon:a[0],title:a[1].replace(/\s*\/\s*/g,'\n')}:{icon:'check',title:a[0].replace(/\s*\/\s*/g,'\n')}; });
+    if(kind==='list') return lines;
+    return null;
+  }
+  function lpScPageUi(){
+    var box=$('lp-sc-page'); if(!box||!lpCur) return;
+    var sc=lpCur.showcase||{}, L=sc.layout||'';
+    var home=(data&&data.homeLayout)==='showcase';
+    var html='<div class="f"><label>Layout for this page</label><select id="lp-sc-layout" class="apsel"><option value="">Standard</option><option value="service">Showcase — service page</option><option value="projects">Showcase — projects page</option></select>'+
+      (home?'':'<p class="hint" style="margin:6px 0 0;">Showcase page layouts need <strong>Branding → Homepage layout → Showcase</strong> (they share its header, footer and look).</p>')+'</div>';
+    (LP_SC_PAGE_FIELDS[L]||[]).forEach(function(f){
+      var id='lp-scp-'+f[0], v=sc[f[0]], kind=f[3]||'';
+      if(kind) html+='<div class="f"><label for="'+id+'">'+lpScEsc2(f[1])+'</label><textarea id="'+id+'" class="tin" rows="'+(kind==='area'?3:5)+'" placeholder="'+lpScEsc2(f[2])+'" style="width:100%;">'+lpScEsc2(kind==='area'?(v||''):lpScToText(kind,v))+'</textarea></div>';
+      else html+='<div class="f"><label for="'+id+'">'+lpScEsc2(f[1])+'</label><input id="'+id+'" class="tin" type="text" placeholder="'+lpScEsc2(f[2])+'" value="'+lpScEsc2(lpScToText('',v))+'" style="width:100%;"></div>';
+    });
+    box.innerHTML=html;
+    var sel=$('lp-sc-layout'); sel.value=L;
+    sel.addEventListener('change',function(){ if(!lpCur) return; lpCur.showcase=lpCur.showcase||{}; if(sel.value) lpCur.showcase.layout=sel.value; else delete lpCur.showcase.layout; persist(); lpAutosave(); lpScPageUi(); try{ previewApply(); }catch(_p){} });
+    (LP_SC_PAGE_FIELDS[L]||[]).forEach(function(f){
+      var el=$('lp-scp-'+f[0]); if(!el) return; var kind=f[3]||'';
+      el.addEventListener('input',function(){
+        if(!lpCur) return; var o=lpCur.showcase=lpCur.showcase||{};
+        var val;
+        if(kind==='cards'||kind==='why'||kind==='list'){ val=lpScFromText(kind,el.value); if(val&&val.length) o[f[0]]=val; else delete o[f[0]]; }
+        else { val=el.value; if(f[0]==='finHeading'||f[0]==='quoteHeading') val=val.replace(/\s+\/\s+/g,'\n'); if(String(val).trim()) o[f[0]]=val; else delete o[f[0]]; }
+        persist(); lpAutosave(); try{ previewApply(); }catch(_p){}
+      });
+    });
+  }
   function lpOpen(id){
     lpCur=data.pages.find(x=>x.id===id); if(!lpCur) return;
     try{ var _bk=$('lp-blocks'); if(_bk){ _bk.checked=lpCur.blocks===true; if(!_bk.__w){ _bk.__w=1; _bk.addEventListener('change',function(){ if(!lpCur) return; if(_bk.checked){ lpCur.blocks=true; lpCur.rich=true; } else delete lpCur.blocks; persist(); lpAutosave(); previewApply(); }); } } }catch(_bkE){}
@@ -4212,6 +4269,7 @@ body.lp-landing-on #lp-partneradmin-top,body.lp-landing-on #lp-signout-top{displ
     if(currentSiteTemplate==='trade') lpMakeAppsUnique(lpCur);
     lpSetEdTab(currentSiteTemplate==='trade'?'apps':'content');
     // Page type: "App layout" pages hide the article fields (H1, text, image, AI writer).
+    try{ lpScPageUi(); }catch(_scE){}
     var kSel=$('lp-kind'); if(kSel) kSel.value=(lpCur.kind==='apps'?'apps':'');
     $('lp-editor').classList.toggle('lp-kind-apps', lpCur.kind==='apps');
     // The address this page had when opened: the only one kept as a previous URL if it changes.

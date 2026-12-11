@@ -3092,12 +3092,16 @@
   /* ---------- Showcase homepage (config.homeLayout = 'showcase', Dec 2026) ----------
    *  A whole-page homepage design drawn by /assets/lp-showcase.js from the site's own settings.
    *  Loaded only when a site turns it on (homepage only); every other site is untouched. */
-  var SHOWCASE_V = '2';
+  var SHOWCASE_V = '3';
   function showcaseWanted(C) {
     if (!C || C.homeLayout !== 'showcase') return false;
-    if (C.pageSlug || (C.pageType && C.pageType !== 'main')) return false;
-    try { if (new URLSearchParams(location.search).get('page')) return false; } catch (_e) {}
-    return true;
+    var slug = C.pageSlug || '';
+    try { slug = slug || new URLSearchParams(location.search).get('page') || ''; } catch (_e) {}
+    if (!slug) return !(C.pageType && C.pageType !== 'main');
+    // Inner pages opt in one by one: page.showcase.layout = 'service' | 'projects'.
+    var pg = (Array.isArray(C.pages) ? C.pages : []).filter(function (p) { return p && p.slug === slug; })[0];
+    var L = pg && pg.showcase && pg.showcase.layout;
+    return L === 'service' || L === 'projects';
   }
   function showcase(C) {
     var want = showcaseWanted(C);

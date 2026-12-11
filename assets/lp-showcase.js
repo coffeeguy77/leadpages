@@ -40,8 +40,9 @@
   }
   function txt(v) { return String(v == null ? '' : v).trim(); }
   function live(list) { return (Array.isArray(list) ? list : []).filter(function (x) { return x && x.on !== false; }); }
+  var EXTRA_ICONS = { 'layout-grid': '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' };
   function svg(name, cls, sw) {
-    var p = name && window.LP_ICONS && window.LP_ICONS[name];
+    var p = name && ((window.LP_ICONS && window.LP_ICONS[name]) || EXTRA_ICONS[name]);
     if (!p) return '';
     return '<svg class="lps-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) +
       '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
@@ -121,7 +122,34 @@
     var items = Array.isArray(N.items) ? N.items : [];
     return items.filter(function (it) { return it && it.on !== false && txt(it.label); });
   }
-  function isHere(C, t) { return t === 'home'; }
+  /** The page being shown (null on the homepage). */
+  function pageOf(C) {
+    if (!C) return null;
+    var slug = txt(C.pageSlug);
+    if (!slug) { try { slug = txt(new URLSearchParams(location.search).get('page')); } catch (_e) {} }
+    if (!slug) return null;
+    var pages = Array.isArray(C.pages) ? C.pages : [];
+    for (var i = 0; i < pages.length; i++) if (pages[i] && String(pages[i].slug) === slug) return pages[i];
+    return null;
+  }
+  /** 'home' · 'service' · 'projects' · '' (not drawn by the showcase). */
+  function layoutOf(C) {
+    if (!C || C.homeLayout !== 'showcase') return '';
+    var slug = txt(C.pageSlug);
+    if (!slug) { try { slug = txt(new URLSearchParams(location.search).get('page')); } catch (_e) {} }
+    if (!slug) return (C.pageType && C.pageType !== 'main') ? '' : 'home';
+    var pg = pageOf(C);
+    var L = pg && pg.showcase && txt(pg.showcase.layout);
+    return (L === 'service' || L === 'projects') ? L : '';
+  }
+  function slugOfTarget(t) { var m = /^page:(.+)$/.exec(txt(t)) || /^\/([\w-]+)$/.exec(txt(t)); return m ? m[1] : ''; }
+  function isHere(C, it) {
+    var pg = pageOf(C);
+    var t = navTarget(it);
+    if (!pg) return t === 'home';
+    if (slugOfTarget(t) === pg.slug) return true;
+    return live(it.children).some(function (k) { return slugOfTarget(navTarget(k)) === pg.slug; });
+  }
 
   function header(C, X) {
     var tel = 'tel:' + txt(C.phone).replace(/\s+/g, '');
@@ -132,10 +160,10 @@
     var nav = navItems(C).map(function (it, i) {
       var kids = it.kind === 'parent' ? live(it.children).filter(function (k) { return txt(k.label); }) : [];
       var t = navTarget(it);
-      var here = i === 0 && isHere(C, t);
+      var here = isHere(C, it);
       if (kids.length) {
         var first = navTarget(kids[0]);
-        return '<li class="lps-has-sub"><a href="' + esc(linkOf(C, t || first)) + '" aria-haspopup="true">' + esc(it.label) + CHEV + '</a><ul class="lps-sub">' +
+        return '<li class="lps-has-sub' + (here ? ' lps-here' : '') + '"><a href="' + esc(linkOf(C, t || first)) + '" aria-haspopup="true">' + esc(it.label) + CHEV + '</a><ul class="lps-sub">' +
           kids.map(function (k) { return '<li><a href="' + esc(linkOf(C, navTarget(k))) + '"' + (k.opens === '_blank' ? ' target="_blank" rel="noopener"' : '') + '>' + esc(k.label) + '</a></li>'; }).join('') + '</ul></li>';
       }
       return '<li' + (here ? ' class="lps-here"' : '') + '><a href="' + esc(linkOf(C, t)) + '"' + (here ? ' aria-current="page"' : '') + (it.opens === '_blank' ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.label) + '</a></li>';
@@ -246,14 +274,14 @@
     var fav = imgs.filter(function (x) { return x.featured === true; });
     return (fav.length >= 3 ? fav : imgs).slice(0, 12);
   }
-  function projects(C, X) {
+  function projects(C, X, cls) {
     var imgs = projectImages(C, X);
     if (!imgs.length) return '';
     var bl = txt(X.projBtnLabel);
-    return '<section class="lps-proj lps-tex-d" aria-labelledby="lps-proj-h"><div class="lps-w lps-proj-in">' +
+    return '<section class="lps-proj lps-tex-d' + (cls ? ' ' + cls : '') + '" aria-labelledby="lps-proj-h"><div class="lps-w lps-proj-in">' +
       '<div class="lps-proj-intro">' +
       (txt(X.projEyebrow) ? '<p class="lps-eb lps-eb-line">' + esc(X.projEyebrow) + '</p>' : '') +
-      '<h2 class="lps-proj-h" id="lps-proj-h">' + esc(X.projHeading) + (txt(X.projHighlight) ? '<span class="lps-hl">' + esc(X.projHighlight) + '</span>' : '') + '</h2>' +
+      '<h2 class="lps-proj-h" id="lps-proj-h">' + esc(X.projHeading) + (txt(X.projHighlight) ? ' <span class="lps-hl">' + esc(X.projHighlight) + '</span>' : '') + '</h2>' +
       (txt(X.projText) ? '<p class="lps-proj-p">' + esc(X.projText) + '</p>' : '') +
       (bl ? '<a class="lps-btn" href="' + esc(linkOf(C, X.projBtnHref, '#quote')) + '">' + esc(bl) + ARROW + '</a>' : '') +
       '</div><div class="lps-car" data-lps-car>' +
@@ -335,6 +363,239 @@
       '</div>' + (legal ? '<div class="lps-w lps-ftr-legal">' + esc(legal) + '</div>' : '') + '</footer>';
   }
 
+  /* =================== inner pages: service page + projects page ===================
+   * A page opts in with page.showcase.layout = 'service' | 'projects' (site must use the
+   * Showcase homepage, which supplies the shared header, footer and look). */
+
+  /** Hero for inner pages (breadcrumb, eyebrow, two-line headline, text, buttons, photo). */
+  function pageHero(C, pg, P, kind) {
+    var img = txt(P.image) || txt(pg.img);
+    var crumb = txt(P.crumb);
+    var btn1 = txt(P.btn1Label), btn2 = txt(P.btn2Label);
+    var pos = /^[\w\s.%-]+$/.test(txt(P.imagePos)) ? txt(P.imagePos) : '';
+    return '<section class="lps-ph lps-ph--' + kind + '" aria-label="Introduction">' +
+      (img ? '<img class="lps-ph-img" src="' + esc(img) + '" alt="" fetchpriority="high" decoding="async"' + (pos ? ' style="object-position:' + esc(pos) + '"' : '') + '>' : '') +
+      '<span class="lps-ph-shade" aria-hidden="true"></span><span class="lps-ph-s1" aria-hidden="true"></span>' + (kind === 'service' ? '<span class="lps-ph-s2" aria-hidden="true"></span>' : '') +
+      '<div class="lps-w lps-ph-in">' +
+      (crumb ? '<nav class="lps-crumb" aria-label="Breadcrumb"><a href="' + esc(homeHref(C)) + '">Home</a><span aria-hidden="true">&gt;</span><span aria-current="page">' + esc(crumb) + '</span></nav>' : '') +
+      (txt(P.eyebrow) ? '<p class="lps-eb lps-eb-line lps-ph-eb">' + esc(P.eyebrow) + '</p>' : '') +
+      // The projects page has no article, so its hero headline is the page heading.
+      '<' + (kind === 'projects' ? 'h1' : 'p') + ' class="lps-ph-h">' + (txt(P.heading) ? '<span>' + esc(P.heading) + '</span>' : '') + (txt(P.highlight) ? ' <span class="lps-hl">' + esc(P.highlight) + '</span>' : '') + '</' + (kind === 'projects' ? 'h1' : 'p') + '>' +
+      (txt(P.sub) ? '<p class="lps-ph-sub">' + esc(P.sub) + '</p>' : '') +
+      ((btn1 || btn2) ? '<div class="lps-ph-btns">' +
+        (btn1 ? '<a class="lps-btn" href="#quote">' + esc(btn1) + ARROW + '</a>' : '') +
+        (btn2 ? '<a class="lps-btn lps-btn-ghost" href="' + esc(linkOf(C, P.btn2Href, '#quote')) + '">' + esc(btn2) + '</a>' : '') + '</div>' : '') +
+      '</div></section>';
+  }
+
+  var CIRCLE_ARROW = '<span class="lps-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12"/><path d="m13 7 5 5-5 5"/></svg></span>';
+
+  /** Service cards: photo (or concrete texture + icon when there is no real photo), icon, title, text. */
+  function pageCards(C, P) {
+    var cards = live(P.cards).filter(function (c) { return txt(c.title); }).slice(0, 8);
+    if (!cards.length) return '';
+    return '<section class="lps-sc lps-tex-l" aria-labelledby="lps-sc-h"><div class="lps-w">' +
+      (txt(P.cardsEyebrow) ? '<p class="lps-eb lps-eb-line">' + esc(P.cardsEyebrow) + '</p>' : '') +
+      (txt(P.cardsHeading) ? '<h2 class="lps-sc-h" id="lps-sc-h">' + esc(P.cardsHeading) + '</h2>' : '') +
+      (txt(P.cardsText) ? '<p class="lps-sc-p">' + esc(P.cardsText) + '</p>' : '') +
+      '<div class="lps-sc-grid" style="--n:' + cards.length + '">' + cards.map(function (c) {
+        var href = txt(c.link) ? linkOf(C, c.link) : '#quote';
+        var ic = txt(c.icon) || 'check';
+        return '<a class="lps-scard" href="' + esc(href) + '">' +
+          '<span class="lps-scard-img' + (txt(c.image) ? '' : ' lps-scard-noimg lps-tex-d') + '">' +
+          (txt(c.image) ? '<img src="' + esc(c.image) + '" alt="' + esc(txt(c.imageAlt) || txt(c.title)) + '" loading="lazy" decoding="async">' : svg(ic, 'lps-scard-big', 1.4)) + '</span>' +
+          '<span class="lps-scard-body">' + svg(ic, 'lps-scard-ic', 1.7) +
+          '<span class="lps-scard-t">' + esc(c.title).replace(/\n/g, '<br>') + '</span>' +
+          (txt(c.text) ? '<span class="lps-scard-p">' + esc(c.text) + '</span>' : '') + CIRCLE_ARROW + '</span></a>';
+      }).join('') + '</div></div></section>';
+  }
+
+  /** Finishes strip: dark intro panel + slanted photo tiles (sections.featuredProjects). */
+  function finishStrip(C, P) {
+    var F = S(C).featuredProjects || {};
+    var list = live(F.projects).filter(function (p) { return txt(p.title); }).slice(0, 6);
+    if (!list.length) return '';
+    var n = list.length, x0 = 360, x1 = 1122 + 55, w = (x1 - x0) / n;
+    var bl = txt(P.finBtnLabel);
+    return '<section class="lps-fs lps-tex-d" aria-labelledby="lps-fs-h"><div class="lps-w lps-fs-in">' +
+      '<div class="lps-fs-intro">' +
+      (txt(P.finEyebrow) ? '<p class="lps-eb">' + esc(P.finEyebrow) + '</p>' : '') +
+      '<h2 class="lps-fs-h" id="lps-fs-h">' + esc(P.finHeading).replace(/\n/g, '<br>') + '</h2>' +
+      (txt(P.finText) ? '<p class="lps-fs-p">' + esc(P.finText) + '</p>' : '') +
+      (bl ? '<a class="lps-btn lps-btn-line lps-btn-dark" href="' + esc(linkOf(C, P.finBtnHref, '#quote')) + '">' + esc(bl) + ARROW + '</a>' : '') +
+      '</div>' +
+      list.map(function (t, i) {
+        var a = x0 + w * i, b = a + w;
+        var href = txt(t.link) ? linkOf(C, t.link) : '';
+        var tag = href ? 'a' : 'div';
+        var words = esc(t.title).split(' ');
+        var label = words.length > 1 ? words.slice(0, Math.ceil(words.length / 2)).join(' ') + '<br>' + words.slice(Math.ceil(words.length / 2)).join(' ') : words[0];
+        return '<' + tag + ' class="lps-fst" style="--a:' + a.toFixed(1) + ';--b:' + b.toFixed(1) + '"' + (href ? ' href="' + esc(href) + '"' : '') + '>' +
+          (txt(t.image) ? '<img src="' + esc(t.image) + '" alt="' + esc(txt(t.alt) || txt(t.title)) + '" loading="lazy" decoding="async">' : '') +
+          '<span class="lps-fst-bar"></span><span class="lps-fst-flag" aria-hidden="true"></span><span class="lps-fst-t">' + label + '</span></' + tag + '>';
+      }).join('') + '</div></section>';
+  }
+
+  /** Why row with this page's own items (page.showcase.why) or the site's. Titles may hold \n line breaks. */
+  function pageWhy(C, P) {
+    var W = S(C).why || {};
+    var items = live(Array.isArray(P.why) && P.why.length ? P.why : W.items).filter(function (x) { return txt(x.title); }).slice(0, 6);
+    if (!items.length) return '';
+    var h = txt(P.whyHeading) || txt(SC(C).whyHeading) || txt(W.heading);
+    return '<section class="lps-why lps-why--pg lps-tex-l" aria-labelledby="lps-why-h"><div class="lps-w lps-why-in">' +
+      '<h2 class="lps-why-h" id="lps-why-h">' + esc(h).replace(/^(\S+\s+\S+)\s+/, '$1<br>') + '</h2>' +
+      '<ul class="lps-why-list" style="--n:' + items.length + '">' + items.map(function (x) {
+        var t = txt(x.title);
+        var label = /\n/.test(t) ? esc(t).replace(/\n/g, '<br>') : (t.lastIndexOf(' ') > 0 ? esc(t.slice(0, t.lastIndexOf(' '))) + ' <b>' + esc(t.slice(t.lastIndexOf(' ') + 1)) + '</b>' : esc(t));
+        return '<li>' + svg(txt(x.icon) || 'check', 'lps-why-ic', 1.8) + '<span>' + label + '</span></li>';
+      }).join('') + '</ul></div></section>';
+  }
+
+  /** Photos for a page's carousel: page.showcase.projImages, else the page's own gallery, else the site gallery. */
+  function pageImages(C, pg, P) {
+    var own = (Array.isArray(P.projImages) ? P.projImages : []).map(function (x) { return typeof x === 'string' ? { src: x } : x; }).filter(function (x) { return x && txt(x.src); });
+    if (own.length) return own;
+    var G = ((pg.pageSections || {}).premiumGallery) || S(C).premiumGallery || {};
+    return live(G.images).filter(function (x) { return txt(x.src); }).slice(0, 12);
+  }
+  function pageProjects(C, pg, P) {
+    return projects(C, {
+      projEyebrow: P.projEyebrow, projHeading: P.projHeading, projHighlight: P.projHighlight, projText: P.projText,
+      projBtnLabel: P.projBtnLabel, projBtnHref: P.projBtnHref, projImages: pageImages(C, pg, P)
+    }, 'lps-proj--pg');
+  }
+
+  /** The page's own article (page.h1 / page.img / page.body): opening words beside the photo,
+   *  the rest in the right-hand column. Light markdown: ## headings, - lists, blank-line paragraphs. */
+  function inlineMd(C, s) {
+    var h = esc(s);
+    var tel = txt(C.phone).replace(/\s+/g, '');
+    h = h.replace(/\b(0\d(?:[\s]?\d){8})\b/g, function (m) { return '<a class="lps-tel" href="tel:' + esc(tel || m.replace(/\s/g, '')) + '">' + m + '</a>'; });
+    var pages = Array.isArray(C.pages) ? C.pages : [];
+    function pub(slug) { return pages.some(function (p) { return p && p.slug === slug && p.status === 'published'; }); }
+    if (pub('gallery')) h = h.replace(/\b(View our gallery\.?)/i, '<a href="' + esc(pageHref(C, 'gallery')) + '">$1</a>');
+    if (pub('faqs')) h = h.replace(/\b(our FAQs)\b/, '<a href="' + esc(pageHref(C, 'faqs')) + '">$1</a>');
+    return h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+  function mdBlocks(C, body) {
+    var out = [], para = [], list = [];
+    function flushP() { if (para.length) { out.push('<p>' + inlineMd(C, para.join(' ')) + '</p>'); para = []; } }
+    function flushL() { if (list.length) { out.push('<ul>' + list.map(function (l) { return '<li>' + inlineMd(C, l) + '</li>'; }).join('') + '</ul>'); list = []; } }
+    String(body || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+      var l = line.trim();
+      if (!l) { flushP(); flushL(); return; }
+      var m = /^#{2,3}\s+(.*)$/.exec(l);
+      if (m) { flushP(); flushL(); out.push('<h2><span class="lps-dash" aria-hidden="true"></span>' + esc(m[1]) + '</h2>'); return; }
+      m = /^[-*]\s+(.*)$/.exec(l);
+      if (m) { flushP(); list.push(m[1]); return; }
+      flushL(); para.push(l);
+    });
+    flushP(); flushL();
+    return out;
+  }
+  function article(C, pg) {
+    var blocks = mdBlocks(C, pg.body);
+    if (!blocks.length && !txt(pg.h1)) return '';
+    var lead = [];
+    while (blocks.length && /^<p>/.test(blocks[0])) lead.push(blocks.shift());
+    if (!lead.length && blocks.length > 1 && /^<h2>/.test(blocks[0]) && /^<p>/.test(blocks[1])) { blocks.shift(); lead.push(blocks.shift()); }
+    var img = txt(pg.img);
+    return '<section class="lps-art lps-tex-l"><div class="lps-w lps-art-in">' +
+      '<div class="lps-art-l"><span class="lps-art-rule" aria-hidden="true"></span><h1 class="lps-art-h">' + esc(txt(pg.h1) || txt(pg.title)) + '</h1>' +
+      '<div class="lps-art-lead">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(txt(pg.imgAlt) || txt(pg.h1)) + '" loading="lazy" decoding="async">' : '') +
+      '<div class="lps-art-lt">' + lead.join('') + '</div></div></div>' +
+      (blocks.length ? '<div class="lps-art-r">' + blocks.join('') + '</div>' : '') +
+      '</div></section>';
+  }
+
+  /** Projects page: filter tabs, project cards (from the page's gallery photos), load more, call to action. */
+  var PROJ_TABS = [
+    { key: 'all', label: 'All Projects', icon: 'layout-grid' },
+    { key: 'residential', label: 'Residential', icon: 'home' },
+    { key: 'commercial', label: 'Commercial', icon: 'building-2' },
+    { key: 'decorative', label: 'Decorative Finishes', icon: 'layers' },
+    { key: 'site-prep', label: 'Site Preparation', icon: 'excavator' }
+  ];
+  function projItems(pg) {
+    var G = ((pg.pageSections || {}).premiumGallery) || {};
+    return live(G.images).filter(function (x) { return txt(x.src) && txt(x.projTitle); })
+      .map(function (x, i) { return { x: x, i: i, r: Number(x.projRank) || 999 }; })
+      .sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (o) { return o.x; });
+  }
+  function projectGrid(C, pg, P) {
+    var items = projItems(pg);
+    if (!items.length) return '';
+    var tabs = (Array.isArray(P.filters) && P.filters.length ? P.filters : PROJ_TABS).filter(function (t) {
+      return t.key === 'all' || items.some(function (x) { return projMatch(x, t.key); });
+    });
+    var per = Math.max(3, parseInt(P.perPage, 10) || 9);
+    return '<section class="lps-pj lps-tex-l" aria-label="Projects"><div class="lps-w">' +
+      '<div class="lps-pj-tabs" role="tablist" aria-label="Filter projects">' + tabs.map(function (t, i) {
+        return '<button type="button" role="tab" data-k="' + esc(t.key) + '" aria-selected="' + (i === 0 ? 'true' : 'false') + '">' + svg(t.icon, 'lps-pj-tic', 1.7) + '<span>' + esc(t.label) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="lps-pj-grid" data-per="' + per + '">' + items.map(function (x) {
+        var type = txt(x.projType), fin = txt(x.projFinish);
+        var typeLabel = { residential: 'Residential', commercial: 'Commercial', 'site-prep': 'Site preparation' }[type] || '';
+        return '<article class="lps-pcard" data-type="' + esc(type) + '" data-dec="' + (x.projDecorative === true ? '1' : '0') + '">' +
+          '<span class="lps-pcard-img"><img src="' + esc(x.src) + '" alt="' + esc(txt(x.projDesc) || txt(x.alt)) + '" loading="lazy" decoding="async"></span>' +
+          '<span class="lps-pcard-body"><h2 class="lps-pcard-t">' + esc(x.projTitle) + '</h2>' +
+          '<span class="lps-pcard-tags">' + (typeLabel ? '<span class="lps-tag lps-tag-o">' + esc(typeLabel) + '</span>' : '') + (fin ? '<span class="lps-tag">' + esc(fin) + '</span>' : '') + '</span>' +
+          (txt(x.projDesc) ? '<span class="lps-pcard-p">' + esc(x.projDesc) + '</span>' : '') +
+          '<a class="lps-pcard-go" href="' + esc(x.src) + '" target="_blank" rel="noopener" aria-label="View photo: ' + esc(x.projTitle) + '">' + CIRCLE_ARROW + '</a>' +
+          '</span></article>';
+      }).join('') + '</div>' +
+      '<div class="lps-pj-more-wrap"><button type="button" class="lps-pj-more">' + esc(txt(P.moreLabel) || 'Load more projects') + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>' +
+      '</div></section>';
+  }
+  function projMatch(x, k) {
+    if (k === 'all') return true;
+    if (k === 'decorative') return x.projDecorative === true;
+    return txt(x.projType) === k;
+  }
+  function projectGridBehaviour(root) {
+    var sec = root.querySelector('.lps-pj'); if (!sec) return;
+    var grid = sec.querySelector('.lps-pj-grid'), more = sec.querySelector('.lps-pj-more');
+    var per = parseInt(grid.getAttribute('data-per'), 10) || 9, shown = per, key = 'all';
+    function paint() {
+      var n = 0, total = 0;
+      Array.prototype.forEach.call(grid.children, function (c) {
+        var ok = key === 'all' || (key === 'decorative' ? c.getAttribute('data-dec') === '1' : c.getAttribute('data-type') === key);
+        if (ok) total++;
+        var vis = ok && n < shown; if (vis) n++;
+        c.hidden = !vis;
+      });
+      more.parentNode.hidden = total <= shown;
+    }
+    sec.querySelector('.lps-pj-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      key = b.getAttribute('data-k'); shown = per;
+      Array.prototype.forEach.call(b.parentNode.children, function (t) { t.setAttribute('aria-selected', t === b ? 'true' : 'false'); });
+      paint();
+    });
+    more.addEventListener('click', function () { shown += per; paint(); });
+    paint();
+  }
+  function ctaBand(C, P) {
+    if (!txt(P.ctaHeading)) return '';
+    var img = txt(P.ctaImage);
+    return '<section class="lps-cta" aria-label="Get in touch">' + (img ? '<img class="lps-cta-img" src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : '') +
+      '<span class="lps-cta-bg" aria-hidden="true"></span><div class="lps-w lps-cta-in"><div><h2 class="lps-cta-h">' + esc(P.ctaHeading) + '</h2>' +
+      (txt(P.ctaText) ? '<p class="lps-cta-p">' + esc(P.ctaText) + '</p>' : '') + '</div>' +
+      (txt(P.ctaBtnLabel) ? '<a class="lps-btn lps-btn-white" href="' + esc(linkOf(C, P.ctaBtnHref, '#quote')) + '">' + esc(P.ctaBtnLabel) + ARROW + '</a>' : '') +
+      '</div></section>';
+  }
+
+  /* Service pages: the quote heading names the page's project type, and the matching enquiry
+     path (page.showcase.path, e.g. 'residential') is chosen up front. */
+  function servicePath(qs, P) {
+    var h = qs.querySelector('.quote-grid > div:first-child h2');
+    if (h && txt(P.quoteHeading)) h.innerHTML = txt(P.quoteHeading).split('\n').map(esc).join('<br>');
+    var key = txt(P.path);
+    if (key) {
+      var r = qs.querySelector('.lpq-paths input[type=radio][value="' + key.replace(/"/g, '') + '"]');
+      if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+  }
   /* ---------- quote form: the template's own form, re-arranged ---------- */
   function arrangeQuote(qs, C, X) {
     var form = document.getElementById('quoteForm');
@@ -400,6 +661,7 @@
   function sizeUnit(root) {
     var w = Math.min(document.documentElement.clientWidth || window.innerWidth, 1600);
     document.documentElement.style.setProperty('--u', (w / 1024).toFixed(4) + 'px');
+    document.documentElement.style.setProperty('--v', (w / 1122).toFixed(4) + 'px');
   }
   function carousel(root) {
     Array.prototype.forEach.call(root.querySelectorAll('[data-lps-car]'), function (car) {
@@ -460,7 +722,7 @@
     try { if (new URLSearchParams(location.search).get('page')) return false; } catch (_e) {}
     return true;
   }
-  function on(C) { return !!(C && C.homeLayout === 'showcase' && isHome(C)); }
+  function on(C) { return !!layoutOf(C); }
 
   /* The template's own homepage apps stay in the page (the editor and other scripts keep working
      on them) but are hidden while the showcase is drawn. Some apps set an inline !important
@@ -520,11 +782,18 @@
     var head = document.createElement('div'); head.className = 'lps-head'; head.setAttribute('data-lpl', 'showcase');
     head.innerHTML = header(C, X);
     main.parentNode.insertBefore(head, main);
-    var body = document.createElement('div'); body.className = 'lps-body'; body.setAttribute('data-lpl', 'showcase');
-    body.innerHTML = hero(C, X) + slogan(C) + services(C, X) + commercial(C) + finishes(C, X) + projects(C, X) + why(C, X) + '<i data-lps-quote-slot hidden></i>' + testimonial(C, X);
+    var L = layoutOf(C), pg = pageOf(C), P = (pg && pg.showcase) || {};
+    var body = document.createElement('div'); body.className = 'lps-body lps-body--' + L; body.setAttribute('data-lpl', 'showcase');
+    if (L === 'service') body.innerHTML = pageHero(C, pg, P, 'service') + pageCards(C, P) + finishStrip(C, P) + pageWhy(C, P) + pageProjects(C, pg, P) + article(C, pg) + '<i data-lps-quote-slot hidden></i>';
+    else if (L === 'projects') body.innerHTML = pageHero(C, pg, P, 'projects') + projectGrid(C, pg, P) + ctaBand(C, P);
+    else body.innerHTML = hero(C, X) + slogan(C) + services(C, X) + commercial(C) + finishes(C, X) + projects(C, X) + why(C, X) + '<i data-lps-quote-slot hidden></i>' + testimonial(C, X);
     main.insertBefore(body, main.firstChild);
     var slot = body.querySelector('[data-lps-quote-slot]');
-    if (qs && (S(C).quote || {}).on !== false) { slot.parentNode.insertBefore(qs, slot); arrangeQuote(qs, C, X); watchQuote(C, X); }
+    if (qs) qs.classList.toggle('lps-quote-row', L === 'service');
+    if (slot && qs && (S(C).quote || {}).on !== false) {
+      slot.parentNode.insertBefore(qs, slot); arrangeQuote(qs, C, X); watchQuote(C, X);
+      if (L === 'service') servicePath(qs, P);
+    }
     var ft = document.createElement('div'); ft.className = 'lps-foot'; ft.setAttribute('data-lpl', 'showcase');
     ft.innerHTML = footer(C, X);
     main.parentNode.insertBefore(ft, main.nextSibling);
@@ -533,6 +802,7 @@
     hideTemplate();
     sizeUnit();
     carousel(body);
+    projectGridBehaviour(body);
     menu(head.querySelector('.lps-hdr'));
     requestAnimationFrame(function () { de.classList.remove('lps-pending'); });
   }
