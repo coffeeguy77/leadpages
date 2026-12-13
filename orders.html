@@ -2258,6 +2258,36 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
               </div>
             </div>
 
+            <h4 class="section-title">Pickup reminder SMS</h4>
+            <p class="notice">An SMS to each customer <strong>the day before their pickup date</strong>, with a link to their order. Sent once per order.</p>
+            <div class="grid2">
+              <div class="field"><label for="set-pr-enabled">Pickup reminders</label>
+                <select id="set-pr-enabled">
+                  <option value="0">Off</option>
+                  <option value="1">On</option>
+                </select>
+              </div>
+              <div class="field"><label for="set-pr-at">Send at (the day before, Sydney time)</label>
+                <input id="set-pr-at" type="time" step="900" value="10:00">
+              </div>
+              <div class="field"><label for="set-pr-who">Which orders</label>
+                <select id="set-pr-who">
+                  <option value="confirmed">Confirmed orders only</option>
+                  <option value="all">Confirmed + still awaiting deposit</option>
+                </select>
+              </div>
+            </div>
+            <div class="field"><label for="set-pr-body">Message</label>
+              <textarea id="set-pr-body" rows="4" style="width:100%"></textarea>
+              <span class="field-hint">Fill-ins: <code>{{first_name}}</code> <code>{{order_number}}</code> <code>{{portal_link}}</code> (their order page) <code>{{pickup_time}}</code> <code>{{business_name}}</code>. Emoji make each SMS shorter (70 characters per part instead of 160), so they cost more parts.</span>
+            </div>
+            <div class="toolbar" style="flex-wrap:wrap;gap:8px;align-items:center">
+              <button class="btn ghost" type="button" id="pr-preview-btn">Preview tomorrow</button>
+              <input id="pr-test-phone" type="tel" inputmode="tel" placeholder="Your mobile for a test" style="max-width:200px">
+              <button class="btn ghost" type="button" id="pr-test-btn">Send me a test SMS</button>
+            </div>
+            <div class="notice hide" id="pr-preview" style="white-space:pre-wrap;margin-top:8px"></div>
+
             <h4 class="section-title">Customer payments (your account)</h4>
             <p class="notice">Connect the business Stripe account so deposit money goes to them — not the LeadPages platform account.</p>
             <div class="stripe-connect-card" id="set-stripe-connect">
@@ -9969,6 +9999,11 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         if (dch === 'sms,email') dch = 'email,sms';
         $('set-dep-rem-channels').value = dch === 'sms' || dch === 'email,sms' ? dch : 'email';
       }
+      var prs = (s.settings && s.settings.pickup_reminder) || {};
+      if ($('set-pr-enabled')) $('set-pr-enabled').value = prs.enabled === true ? '1' : '0';
+      if ($('set-pr-at')) $('set-pr-at').value = /^\d{2}:\d{2}$/.test(prs.send_at || '') ? prs.send_at : '10:00';
+      if ($('set-pr-who')) $('set-pr-who').value = prs.include_awaiting === true ? 'all' : 'confirmed';
+      if ($('set-pr-body')) $('set-pr-body').value = prs.body || PR_DEFAULT_BODY;
       var cook = (s.settings && s.settings.cooking) || {};
       if ($('set-cook-rate')) $('set-cook-rate').value = cook.rate_cents_per_kg != null ? centsToDollarsInput(cook.rate_cents_per_kg) : '';
       if ($('set-cook-online')) $('set-cook-online').checked = cook.show_online !== false;
@@ -10086,6 +10121,40 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     if (btn) btn.disabled = false;
   }
 
+  var PR_DEFAULT_BODY = 'Hi {{first_name}}, just a friendly reminder your Christmas order will be ready to pick up tomorrow from your favourite butcher 😘 Please have your order number ({{order_number}}) ready — it’s on your order here: {{portal_link}}';
+  function prSettingsFromForm(){
+    return {
+      enabled: $('set-pr-enabled').value === '1',
+      send_at: ($('set-pr-at') && $('set-pr-at').value) || '10:00',
+      include_awaiting: $('set-pr-who') ? $('set-pr-who').value === 'all' : false,
+      body: ($('set-pr-body') && $('set-pr-body').value.trim()) || PR_DEFAULT_BODY
+    };
+  }
+  async function prAction(action, extra){
+    var box = $('pr-preview');
+    try {
+      var r = await api('/api/order/sms', { method: 'POST', body: Object.assign({ site_id: state.siteId, action: action, settings: prSettingsFromForm() }, extra || {}) });
+      if (box) {
+        box.classList.remove('hide');
+        if (action === 'pickup_reminder_test') {
+          box.textContent = (r.test_sent ? 'Test SMS sent to ' + r.to : 'Test not sent (' + (r.status || 'unknown') + ')') + '\n\n' + r.sample;
+        } else {
+          box.textContent = 'Pickups on ' + r.date + ': ' + r.would_send + ' customer' + (r.would_send === 1 ? '' : 's') + ' would get this' +
+            (r.skipped ? ' (' + r.skipped + ' skipped — no mobile or already sent)' : '') +
+            '. About ' + r.segments + ' SMS part' + (r.segments === 1 ? '' : 's') + ' each. Reminders are ' + (r.enabled ? 'ON, sent at ' + r.send_at : 'OFF') + '.\n\n' + r.sample;
+        }
+      }
+    } catch (e) {
+      toast((e && e.message) || 'Could not do that', 'err');
+    }
+  }
+  if ($('pr-preview-btn')) $('pr-preview-btn').addEventListener('click', function(){ prAction('pickup_reminder_preview'); });
+  if ($('pr-test-btn')) $('pr-test-btn').addEventListener('click', function(){
+    var ph = ($('pr-test-phone') && $('pr-test-phone').value || '').trim();
+    if (!ph) { toast('Type your mobile number first', 'err'); return; }
+    prAction('pickup_reminder_test', { phone: ph });
+  });
+
   async function saveSettings(ev){
     ev.preventDefault();
     if (!requireSite()) return;
@@ -10199,6 +10268,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
                 ? Math.max(1, Number($('set-abd-lookback').value) || 90)
                 : 90
             },
+            pickup_reminder: $('set-pr-enabled') ? prSettingsFromForm() : (existing.pickup_reminder || {}),
             deposit_reminder: {
               enabled: $('set-dep-rem-enabled') ? $('set-dep-rem-enabled').value === '1' : true,
               first_delay_days: $('set-dep-rem-days') && $('set-dep-rem-days').value !== ''

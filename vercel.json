@@ -56,6 +56,10 @@
       "schedule": "0 * * * *"
     },
     {
+      "path": "/api/cron/order-pickup-reminder",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/cron/bookings-notify",
       "schedule": "*/10 * * * *"
     },
@@ -446,6 +450,9 @@
     },
     "api/seo-saver/discover.js": {
       "maxDuration": 60
+    },
+    "api/cron/order-pickup-reminder.js": {
+      "maxDuration": 300
     },
     "api/cron/seo-saver.js": {
       "maxDuration": 60

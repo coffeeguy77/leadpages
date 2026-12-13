@@ -32,6 +32,56 @@ module.exports = async function (req, res) {
     const body = req.body || {};
     const action = body.action || 'broadcast';
 
+    // Pickup reminder: preview (count + sample) and a test SMS to one number the staff member types.
+    if (action === 'pickup_reminder_preview' || action === 'pickup_reminder_test') {
+      const PR = require('../../lib/order/pickup-reminder');
+      const admin = getAdmin();
+      const sysForRun = Object.assign({}, system, {
+        settings: Object.assign({}, system.settings || {}, {
+          pickup_reminder: Object.assign({}, (system.settings || {}).pickup_reminder || {}, body.settings || {})
+        })
+      });
+      const st = PR.parseSettings(sysForRun);
+      const today = PR.sydneyParts(Date.now()).date;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : PR.addDays(today, 1);
+      const site = access.site || { id: siteId };
+      const linkBase = await orderLinkBase(site);
+      const sampleVars = {
+        first_name: 'John',
+        customer_name: 'John Smith',
+        order_number: (system.order_prefix || 'ORD') + '-2026-00123',
+        portal_link: linkBase + '/order-portal?t=…',
+        business_name: site.business_name || '',
+        pickup_date: date,
+        pickup_time: '09:00–10:00'
+      };
+      const sample = renderTemplate(st.body, sampleVars);
+      if (action === 'pickup_reminder_preview') {
+        const dry = await PR.runForSystem({ admin: admin, system: sysForRun, site: site, date: date, dryRun: true });
+        return json(200, {
+          ok: true,
+          date: date,
+          would_send: dry.would_send,
+          skipped: dry.skipped,
+          sample: sample,
+          segments: PR.smsSegments(sample),
+          enabled: st.enabled,
+          send_at: st.send_at
+        });
+      }
+      const to = normaliseAuPhone(body.phone);
+      if (!to) return json(400, { error: 'Enter a valid Australian mobile for the test' });
+      const sent = await queueAndSend({
+        order_system_id: system.id,
+        site_id: siteId,
+        channel: 'sms',
+        event_type: 'pickup_reminder_test',
+        destination: to,
+        body: sample
+      });
+      return json(200, { ok: true, test_sent: !!(sent && sent.status === 'sent'), status: sent && sent.status, to: displayAuPhone(to), sample: sample });
+    }
+
     if (action === 'broadcast') {
       const template = String(body.body || '').trim();
       if (!template) return json(res, 400, { error: 'body_required' });
