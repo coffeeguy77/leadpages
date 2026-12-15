@@ -2457,7 +2457,11 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           <div class="grid2" style="margin-bottom:12px">
             <div class="field"><label for="pw-master-lock">Lock date</label>
               <input id="pw-master-lock" type="date">
-              <span class="field-hint">e.g. 15/12/2026 — locks at end of that day (site timezone).</span>
+              <span class="field-hint">e.g. 15/12/2026 (site timezone).</span>
+            </div>
+            <div class="field"><label for="pw-master-lock-time">Cut-off time</label>
+              <input id="pw-master-lock-time" type="time" step="900">
+              <span class="field-hint">e.g. 6:00 pm. Leave blank to lock at the end of the day (11:59 pm).</span>
             </div>
             <div class="field"><label>Countdown</label>
               <div class="cutoff-banner soon" id="pw-master-lock-countdown" style="margin:0;padding:12px 14px">
@@ -10387,9 +10391,11 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       box.classList.remove('locked');
       return;
     }
-    var end = new Date(iso + 'T23:59:59');
+    var lt = $('pw-master-lock-time') ? $('pw-master-lock-time').value : '';
+    var end = new Date(iso + 'T' + (lt ? lt + ':00' : '23:59:59'));
     var ms = end.getTime() - Date.now();
-    label.textContent = ms <= 0 ? 'Locked — ' + formatAuDate(iso) : formatCountdownMs(ms) + ' until ' + formatAuDate(iso);
+    var when = formatAuDate(iso) + (lt ? ' ' + lt : '');
+    label.textContent = ms <= 0 ? 'Locked — ' + when : formatCountdownMs(ms) + ' until ' + when;
     box.classList.toggle('locked', ms <= 0);
     box.classList.toggle('soon', ms > 0 && ms <= 8 * 3600000);
   }
@@ -10397,6 +10403,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
   function fillPickupScheduleForm(schedule){
     schedule = schedule || {};
     if ($('pw-master-lock')) $('pw-master-lock').value = schedule.master_lock_date || '';
+    if ($('pw-master-lock-time')) $('pw-master-lock-time').value = schedule.master_lock_time || '';
     if ($('pw-countdown-enabled')) {
       $('pw-countdown-enabled').value = schedule.countdown_enabled === false ? '0' : '1';
     }
@@ -10444,6 +10451,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           site_id: state.siteId,
           action: 'save_schedule',
           master_lock_date: $('pw-master-lock') ? $('pw-master-lock').value || null : null,
+          master_lock_time: $('pw-master-lock-time') ? $('pw-master-lock-time').value || null : null,
           countdown_enabled: $('pw-countdown-enabled') ? $('pw-countdown-enabled').value === '1' : true,
           countdown_eyebrow: $('pw-countdown-eyebrow') ? String($('pw-countdown-eyebrow').value || '').trim() : '',
           countdown_title: $('pw-countdown-title') ? String($('pw-countdown-title').value || '').trim() : '',
@@ -12943,6 +12951,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
     paintWeeklyHoursRows(rows);
   });
   if ($('pw-master-lock')) $('pw-master-lock').addEventListener('change', tickMasterLockCountdown);
+  if ($('pw-master-lock-time')) $('pw-master-lock-time').addEventListener('change', tickMasterLockCountdown);
   if ($('abd-settings-form')) $('abd-settings-form').addEventListener('submit', saveAbandonedSettings);
   $('settings-preset').addEventListener('click', applyButcherPreset);
   $('om-close').addEventListener('click', closeOrderModal);

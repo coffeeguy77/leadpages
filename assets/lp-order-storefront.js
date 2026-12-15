@@ -1067,6 +1067,14 @@
     return p[2] + '/' + p[1] + '/' + p[0];
   };
 
+  /** ", 6:00 pm" for a cut-off time (blank when the lock is end of day). */
+  function lockTimeText(t) {
+    var m = /^(\d{2}):(\d{2})/.exec(String(t || ''));
+    if (!m) return '';
+    var h = Number(m[1]);
+    return ', ' + (h % 12 || 12) + ':' + m[2] + ' ' + (h < 12 ? 'am' : 'pm');
+  }
+
   OrderStorefront.prototype.renderMasterLockCountdown = function () {
     var ml = this.masterLockState();
     if (!ml || !ml.countdown || !ml.countdown.enabled || !ml.date) return '';
@@ -1084,10 +1092,10 @@
     html += '<div class="lp-oe-lock-timer">';
     if (ml.active) {
       html += '<span class="lp-oe-lock-val">Ordering closed</span>';
-      html += '<span class="lp-oe-lock-meta">Closed ' + esc(this.formatAuDateShort(ml.date)) + '</span>';
+      html += '<span class="lp-oe-lock-meta">Closed ' + esc(this.formatAuDateShort(ml.date) + lockTimeText(ml.time)) + '</span>';
     } else {
       html += '<span class="lp-oe-lock-val" id="oe-master-lock-val">' + esc(this.formatCountdown(ms)) + '</span>';
-      html += '<span class="lp-oe-lock-meta">until ' + esc(this.formatAuDateShort(ml.date)) + '</span>';
+      html += '<span class="lp-oe-lock-meta">until ' + esc(this.formatAuDateShort(ml.date) + lockTimeText(ml.time)) + '</span>';
     }
     html += '</div></div>';
     return html;
@@ -2714,7 +2722,7 @@
         var mlEl = document.getElementById('oe-master-lock-val');
         var ml = tickSelf.masterLockState();
         if (mlEl && ml && ml.date && !ml.active) {
-          var end = new Date(String(ml.date).slice(0, 10) + 'T23:59:59').getTime();
+          var end = ml.ends_at ? new Date(ml.ends_at).getTime() : new Date(String(ml.date).slice(0, 10) + 'T23:59:59').getTime();
           var mlMs = end - Date.now();
           mlEl.textContent = tickSelf.formatCountdown(mlMs);
           var banner = document.getElementById('oe-master-lock-banner');

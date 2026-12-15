@@ -308,6 +308,11 @@ module.exports = async function (req, res) {
       },
       master_lock: {
         date: schedule.master_lock_date,
+        time: schedule.master_lock_time || null,
+        ends_at: (function () {
+          var e = require('../../lib/order/master-lock').masterLockEndAt(schedule, tz);
+          return e ? e.toISOString() : null;
+        })(),
         active: isMasterLockActive(schedule, new Date(), tz),
         ms_until: msUntilMasterLock(schedule, new Date(), tz),
         countdown: {

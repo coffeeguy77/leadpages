@@ -44,6 +44,7 @@ module.exports = async function (req, res) {
     if (req.method === 'POST' && body.action === 'save_schedule') {
       const result = await savePickupSchedule(system, {
         master_lock_date: body.master_lock_date,
+        master_lock_time: body.master_lock_time,
         countdown_enabled: body.countdown_enabled,
         countdown_eyebrow: body.countdown_eyebrow,
         countdown_title: body.countdown_title,
