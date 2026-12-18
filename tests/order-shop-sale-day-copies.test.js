@@ -66,3 +66,11 @@ test('prints run in order-number order (1, 2, 12, 101), not pickup time', () => 
   const seen = (html.match(/ORD-2026-\d+/g) || []).filter((v, i, a) => a.indexOf(v) === i);
   assert.deepStrictEqual(seen, ['ORD-2026-00001', 'ORD-2026-00002', 'ORD-2026-00012', 'ORD-2026-00101']);
 });
+
+test('collected / completed orders are left off day prints and the product search', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const rx = /\.not\('status', 'in', '\("draft","cancelled","refunded","collected","completed","archived"\)'\)/g;
+  assert.strictEqual((read('api/order/print.js').match(rx) || []).length, 2);
+  assert.strictEqual((read('api/order/product-search.js').match(rx) || []).length, 1);
+  assert.strictEqual((read('lib/order/print-snapshots.js').match(rx) || []).length, 1);
+});

@@ -41,7 +41,7 @@ async function loadOrdersForDateRange(admin, systemId, siteId, fromDate, toDate)
       .eq('order_system_id', systemId)
       .eq('site_id', siteId)
       .gte('pickup_date', fromDate)
-      .not('status', 'in', '("draft","cancelled","refunded")')
+      .not('status', 'in', '("draft","cancelled","refunded","collected","completed","archived")')
       .order('pickup_date')
       .order('order_number')
       .order('id');
@@ -72,7 +72,7 @@ async function loadOrdersForDate(admin, systemId, siteId, pickupDate) {
     .eq('order_system_id', systemId)
     .eq('site_id', siteId)
     .eq('pickup_date', pickupDate)
-    .not('status', 'in', '("draft","cancelled","refunded")');
+    .not('status', 'in', '("draft","cancelled","refunded","collected","completed","archived")');
   if (error) throw error;
   const ids = (orders || []).map(function (o) {
     return o.id;
