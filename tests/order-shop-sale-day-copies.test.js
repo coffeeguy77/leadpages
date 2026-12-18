@@ -55,3 +55,14 @@ test('exact order number search: 1 matches ORD-2026-00001 only, not 11', () => {
   assert.ok(re('011').test('ORD-2026-00011'));
   assert.match(read('orders.html'), /id="orders-num"/);
 });
+
+test('prints run in order-number order (1, 2, 12, 101), not pickup time', () => {
+  const PD = require('../lib/order/print-document');
+  const C = require('../lib/order/customer-copy');
+  const o = (n, t) => ({ order_number: 'ORD-2026-' + String(n).padStart(5, '0'), pickup_date: '2026-12-24', pickup_window_start: t, pickup_window_end: t, customer_name: 'C' + n });
+  const list = [o(12, '09:00'), o(2, '14:00'), o(101, '08:00'), o(1, '11:00')];
+  assert.deepStrictEqual(PD.sortOrdersForPrint(list).map((x) => PD.orderNumberValue(x)), [1, 2, 12, 101]);
+  const html = C.buildCustomerCopyDay({ business: { business_name: 'GB' }, orders: list.map((x) => ({ order: x, items: [] })) });
+  const seen = (html.match(/ORD-2026-\d+/g) || []).filter((v, i, a) => a.indexOf(v) === i);
+  assert.deepStrictEqual(seen, ['ORD-2026-00001', 'ORD-2026-00002', 'ORD-2026-00012', 'ORD-2026-00101']);
+});
