@@ -74,3 +74,13 @@ test('collected / completed orders are left off day prints and the product searc
   assert.strictEqual((read('api/order/product-search.js').match(rx) || []).length, 1);
   assert.strictEqual((read('lib/order/print-snapshots.js').match(rx) || []).length, 1);
 });
+
+test('orders list hides previous years unless "Show previous years" is ticked', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const api = read('api/order/orders.js');
+  assert.match(api, /req\.query\.past_years === '1'/);
+  assert.match(api, /pickup_date\.gte\.' \+ yr \+ '-01-01/);
+  const html = read('orders.html');
+  assert.match(html, /id="orders-past-years"/);
+  assert.match(html, /past_years=1/);
+});

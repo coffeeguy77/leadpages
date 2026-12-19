@@ -1031,6 +1031,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
           <div class="toolbar">
             <input id="orders-q" type="search" placeholder="Search name, phone, order #…">
             <input id="orders-num" type="search" inputmode="numeric" placeholder="Order no. e.g. 1" aria-label="Exact order number" title="Exact order number — just the number after ORD-2026- (1 finds order 1 only, not 11)" style="max-width:150px">
+            <label class="chk" style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap" title="Include orders from previous years (e.g. last Christmas)"><input id="orders-past-years" type="checkbox" style="width:auto;margin:0"> Show previous years</label>
             <select id="orders-status">
               <option value="active">Active (hide archived)</option>
               <option value="">All statuses</option>
@@ -4027,6 +4028,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
         q = ''; st = '';
       }
       if (q) extra += 'q=' + encodeURIComponent(q);
+      if ($('orders-past-years') && $('orders-past-years').checked) extra += (extra ? '&' : '') + 'past_years=1';
       if (st === 'active') extra += (extra ? '&' : '') + 'active=1';
       else if (st === 'archived') extra += (extra ? '&' : '') + 'status=archived';
       else if (st === 'voided' || st === 'cancelled') extra += (extra ? '&' : '') + 'status=cancelled';
@@ -4036,7 +4038,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
       if (xf.editing_state) extra += (extra ? '&' : '') + 'editing_state=' + encodeURIComponent(xf.editing_state);
       if (xf.price_tbc) extra += (extra ? '&' : '') + 'price_tbc=' + encodeURIComponent(xf.price_tbc);
       if ($('orders-cooked') && $('orders-cooked').value === '1') extra += (extra ? '&' : '') + 'cooked=1&limit=300';
-      if (num && /\d/.test(num)) extra = 'num=' + encodeURIComponent(num);
+      if (num && /\d/.test(num)) extra = 'num=' + encodeURIComponent(num) + ($('orders-past-years') && $('orders-past-years').checked ? '&past_years=1' : '');
       var remindBtn = $('orders-remind-all');
       if (remindBtn) {
         var showRemind = st === 'awaiting_deposit';
@@ -11862,6 +11864,7 @@ body.embed .no-stepper input[type="number"]{width:3.6rem;min-width:3.6rem}
   $('orders-q').addEventListener('keydown', function(e){
     if (e.key === 'Enter') loadOrders();
   });
+  if ($('orders-past-years')) $('orders-past-years').addEventListener('change', function(){ loadOrders(); });
   if ($('orders-num')) $('orders-num').addEventListener('keydown', function(e){
     if (e.key === 'Enter') loadOrders();
   });

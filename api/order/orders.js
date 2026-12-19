@@ -131,6 +131,11 @@ module.exports = async function (req, res) {
         q = q.eq('status', req.query.status);
       }
       if (req.query && req.query.pickup_date) q = q.eq('pickup_date', req.query.pickup_date);
+      // Previous years' orders stay out of the list / search unless asked for (customer file still has them).
+      if (!(req.query && req.query.past_years === '1') && !(req.query && req.query.pickup_date)) {
+        const yr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric' }).format(new Date());
+        q = q.or('pickup_date.gte.' + yr + '-01-01,and(pickup_date.is.null,created_at.gte.' + yr + '-01-01T00:00:00+11:00)');
+      }
       if (req.query && req.query.price_tbc === '1') q = q.eq('has_unknown_prices', true);
       if (req.query && req.query.editing_state) q = q.eq('editing_state', req.query.editing_state);
       // Exact order number: "1" is ORD-2026-00001 only (not 11 or 21); the prefix isn't typed.
